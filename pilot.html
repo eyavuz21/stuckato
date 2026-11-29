@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>The Stuckato Pilot</title>
+<link rel="icon" href="/icon-tile.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Outfit:wght@400;500;600;700;800&display=swap">
+<style>
+  /* Stuckato's one theme: black and white, Bricolage Grotesque headings, Outfit text (23 Nov 2026). */
+  :root {
+    --paper:  #F7F7F5;
+    --stave:  #EFEFEB;
+    --card:   #FFFFFF;
+    --ink:    #0A0A0A;
+    --muted:  #5A5A5A;
+    --faint:  #6B6B6B;
+    --line:   #E2E2DE;
+    --ok:     #2E6B44;
+    --win:    #0A0A0A;
+    --font: "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --display: "Bricolage Grotesque", "Outfit", system-ui, sans-serif;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    font-weight: 500;
+    font-size: 17px;
+    line-height: 1.45;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 720px; margin-inline: auto; padding-inline: 18px; padding-block: 18px 80px; }
+
+  h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(1.9rem, 6vw, 2.6rem); line-height: 1.08; }
+  h2 { font-size: clamp(1.15rem, 3.4vw, 1.4rem); line-height: 1.15; }
+  h3 { font-size: 1rem; }
+  p { margin: 0; }
+
+  header { display: flex; flex-direction: column; gap: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { width: 30px; height: 30px; display: block; }
+  .brand .name { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+  .slogan { font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--muted); margin: 0.7px 0 26px; }
+
+  .lede { margin-top: 14px; color: var(--muted); font-size: 1.05rem; max-width: 56ch; }
+
+  section { margin-top: 38px; }
+  section > h2 + * { margin-top: 12px; }
+  section p + p { margin-top: 12px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  .card + .card { margin-top: 12px; }
+
+  ul { margin: 12px 0 0; padding-left: 1.15em; display: flex; flex-direction: column; gap: 9px; }
+  li strong { font-weight: 700; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.94rem; }
+  th, td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+  td:first-child { font-weight: 700; width: 42%; }
+  td:last-child { color: var(--muted); }
+
+  .rule-box { border: 2px solid var(--ink); box-shadow: 0 6px 0 var(--win); border-radius: 18px; padding: 20px; }
+  .rule-box .k { font-size: 0.7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+  .rule-box p { margin-top: 8px; }
+  .rule-box .big { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.015em; }
+
+  .no { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .no div { display: flex; gap: 10px; align-items: flex-start; }
+  .no .x { font-weight: 800; color: var(--ink); flex: none; width: 1.1em; }
+  .no span:last-child { color: var(--muted); }
+
+  a { color: var(--ink); text-underline-offset: 3px; }
+  footer { margin-top: 46px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 0.85rem; }
+  footer p + p { margin-top: 6px; }
+.groups{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:14px; margin-top:16px}
+.group{box-sizing:border-box; min-width:0; border:1px solid var(--line); border-radius:18px; padding:20px; background:var(--card); border-top:5px solid var(--line)}
+.group.app{border-top-color:var(--win)}
+.group.diary{border-top-color:var(--ink)}
+.group h3{margin:8px 0 0}
+.group p{margin-top:10px}
+.group ul{margin-top:10px}
+.chip{display:inline-block; font-size:.66rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; padding:4px 10px; border-radius:999px; color:var(--paper)}
+.group.app .chip{background:var(--win); color:#FFFFFF; border:1.5px solid var(--ink)}
+.group.diary .chip{background:var(--ink)}
+.scale{font-weight:700; color:var(--ink)}
+.age h3{margin:0 0 6px}
+
+/* The agreement: ticks, a typed name, and a message to send to the teacher. */
+.agree{display:flex; flex-direction:column; gap:16px; margin-top:14px}
+.agree fieldset{border:0; padding:0; margin:0; min-width:0; display:flex; flex-direction:column; gap:10px}
+.agree legend{padding:0; font-weight:800; margin-bottom:10px}
+.agree .opt, .agree .tick{display:flex; gap:12px; align-items:flex-start; cursor:pointer}
+.agree input[type=radio], .agree input[type=checkbox]{flex:none; width:22px; height:22px; margin:1px 0 0; accent-color:var(--win)}
+.agree .field{display:flex; flex-direction:column; gap:6px}
+.agree .field span{font-weight:700; font-size:.94rem}
+.agree input[type=text], .agree textarea{box-sizing:border-box; width:100%; font:inherit; font-size:17px; color:var(--ink); background:var(--paper); border:1.5px solid var(--ink); border-radius:12px; padding:11px 12px}
+.agree textarea{resize:vertical; font-size:15px; line-height:1.4}
+.agree .ticks{display:flex; flex-direction:column; gap:14px; padding-top:16px; border-top:1px solid var(--line)}
+.agree .optional{font-size:.66rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); display:block; margin-bottom:2px}
+.agree .small, .small{color:var(--muted); font-size:.9rem}
+.agree button{font:inherit; font-weight:800; color:var(--ink); border:2px solid var(--ink); border-radius:999px; padding:12px 22px; cursor:pointer; background:var(--paper)}
+.agree button.go{background:var(--win); color:#FFFFFF; align-self:flex-start}
+.agree .err{color:#A8372A; font-weight:700}
+.agree .out{display:flex; flex-direction:column; gap:12px; padding-top:16px; border-top:1px solid var(--line)}
+.agree .row{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+.agree .done{color:var(--ok); font-weight:700}
+.agree [hidden]{display:none}
+.agree .hp{position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden}
+.agree button.go[disabled]{opacity:.6; cursor:wait}
+.fallback{margin-top:14px}
+.fallback q{color:var(--ink); font-weight:600}
+@media print{ .agree button, .agree .out{display:none} #agree{break-before:page} #agree + section{break-inside:avoid} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <svg style="height:30px;width:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="-40 -902 4056 1109" role="img" aria-label="Stuckato"><path transform="translate(0.0 0) scale(1 -1)" d="M299 -14Q229 -14 176.5 2.0Q124 18 89.0 48.0Q54 78 37.5 120.5Q21 163 23 215L173 248Q175 202 192.5 173.5Q210 145 240.0 131.5Q270 118 307 118Q337 118 360.0 125.5Q383 133 396.5 146.5Q410 160 410 178Q410 202 392.0 217.5Q374 233 342.5 244.0Q311 255 271 266Q228 278 185.5 292.5Q143 307 108.0 329.0Q73 351 51.5 386.0Q30 421 30 473Q30 537 62.5 582.0Q95 627 152.5 650.5Q210 674 284 674Q362 674 423.0 647.5Q484 621 517.0 570.0Q550 519 543 445L395 421Q396 451 389.0 474.0Q382 497 367.5 513.0Q353 529 331.0 537.5Q309 546 279 546Q248 546 227.5 538.0Q207 530 196.5 516.0Q186 502 186 484Q186 463 202.0 449.0Q218 435 248.0 424.5Q278 414 319 403Q362 391 405.5 376.5Q449 362 486.0 338.5Q523 315 545.5 278.0Q568 241 568 184Q568 118 533.5 74.0Q499 30 438.5 8.0Q378 -14 299 -14Z" fill="#0A0A0A"/><path transform="translate(555.0 0) scale(1 -1)" d="M247 -12Q154 -12 108.5 35.5Q63 83 63 183V402H5V504H8Q70 512 96.0 545.5Q122 579 128 647V649H223V528H344V398H223V198Q223 160 241.5 144.0Q260 128 287 128Q301 128 316.0 132.0Q331 136 344 143V2Q313 -7 289.0 -9.5Q265 -12 247 -12Z" fill="#0A0A0A"/><path transform="translate(893.0 0) scale(1 -1)" d="M200 -14Q114 -14 72.5 46.0Q31 106 31 230V528H193V232Q193 174 209.5 151.0Q226 128 257 128Q279 128 297.5 139.5Q316 151 330.0 174.5Q344 198 351.5 235.0Q359 272 359 324V528H521V238V0H383V206H376Q370 129 349.0 80.5Q328 32 291.0 9.0Q254 -14 200 -14Z" fill="#0A0A0A"/><path transform="translate(1420.0 0) scale(1 -1)" d="M289 -14Q218 -14 167.0 7.5Q116 29 84.0 67.0Q52 105 37.0 154.0Q22 203 22 258Q22 314 37.0 364.5Q52 415 83.5 455.5Q115 496 165.5 519.0Q216 542 287 542Q371 542 422.5 510.5Q474 479 494.5 429.0Q515 379 506 321L366 310Q368 346 358.5 369.5Q349 393 330.0 404.5Q311 416 284 416Q260 416 241.5 407.0Q223 398 210.5 379.5Q198 361 191.5 333.0Q185 305 185 266Q185 216 196.5 180.0Q208 144 231.5 125.0Q255 106 291 106Q328 106 347.0 124.0Q366 142 372.0 169.5Q378 197 374 224L523 217Q529 173 519.0 131.5Q509 90 480.5 57.0Q452 24 404.5 5.0Q357 -14 289 -14Z" fill="#0A0A0A"/><path transform="translate(1929.0 0) scale(1 -1)" d="M36 0V700H194V329Q228 347 252.5 370.0Q277 393 294.0 419.5Q311 446 321.5 473.5Q332 501 339 528H525Q514 488 493.5 450.5Q473 413 443.0 380.5Q413 348 373.5 322.0Q334 296 286 279V271Q348 281 387.5 273.5Q427 266 450.0 245.5Q473 225 485.5 194.0Q498 163 505 125L528 0H353L342 88Q338 120 331.0 148.0Q324 176 304.0 193.5Q284 211 241 211H194V0Z" fill="#0A0A0A"/><path transform="translate(2440.0 0) scale(1 -1)" d="M175 -14Q135 -14 99.0 0.0Q63 14 40.0 45.5Q17 77 17 130Q17 179 36.0 209.5Q55 240 87.0 258.5Q119 277 157.0 286.5Q195 296 232 303Q284 313 310.0 319.0Q336 325 345.5 333.0Q355 341 355 355Q355 384 333.5 399.0Q312 414 277 414Q255 414 233.0 406.0Q211 398 197.0 377.5Q183 357 184 319L40 329Q38 392 59.0 433.5Q80 475 116.5 498.5Q153 522 196.5 532.0Q240 542 283 542Q362 542 413.0 512.5Q464 483 488.5 427.5Q513 372 513 293V199Q513 166 513.0 132.5Q513 99 513.0 66.0Q513 33 513 0H373Q373 36 373.0 73.0Q373 110 373 151H367Q363 106 337.5 68.5Q312 31 270.5 8.5Q229 -14 175 -14ZM242 104Q259 104 278.5 110.5Q298 117 315.5 132.0Q333 147 344.0 173.5Q355 200 355 239V263L382 266Q374 253 355.5 245.0Q337 237 314.0 232.5Q291 228 267.5 223.5Q244 219 224.0 211.5Q204 204 191.5 191.5Q179 179 179 157Q179 131 197.5 117.5Q216 104 242 104Z" fill="#0A0A0A"/><path transform="translate(2953.0 0) scale(1 -1)" d="M247 -12Q154 -12 108.5 35.5Q63 83 63 183V402H5V504H8Q70 512 96.0 545.5Q122 579 128 647V649H223V528H344V398H223V198Q223 160 241.5 144.0Q260 128 287 128Q301 128 316.0 132.0Q331 136 344 143V2Q313 -7 289.0 -9.5Q265 -12 247 -12Z" fill="#0A0A0A"/><rect x="3528.9" y="-41.6" width="38.9" height="139.0" rx="19.5" fill="#0A0A0A"/><rect x="3651.2" y="-41.6" width="38.9" height="139.0" rx="19.5" fill="#0A0A0A"/><ellipse cx="3526.1" cy="97.4" rx="75.1" ry="36.1" fill="#0A0A0A" transform="rotate(10 3526.1 97.4)"/><ellipse cx="3692.9" cy="97.4" rx="75.1" ry="36.1" fill="#0A0A0A" transform="rotate(-10 3692.9 97.4)"/><rect x="3848.6" y="-833.9" width="55.6" height="569.9" rx="27.8" fill="#9A9A9A"/><circle cx="3609.5" cy="-264.0" r="278.0" fill="#0A0A0A"/><circle cx="3509.4" cy="-314.0" r="52.8" fill="#FFFFFF"/><circle cx="3709.6" cy="-314.0" r="52.8" fill="#FFFFFF"/><circle cx="3519.4" cy="-305.7" r="25.0" fill="#0A0A0A"/><circle cx="3719.6" cy="-305.7" r="25.0" fill="#0A0A0A"/><path d="M3509.4 -202.8 Q3609.5 -91.6 3709.6 -202.8" fill="none" stroke="#FFFFFF" stroke-width="33.4" stroke-linecap="round"/></svg>
+    </div>
+    <p class="slogan">Short bursts. Real progress.</p>
+
+    <h1>A four-week practice pilot in the new year.</h1>
+    <p class="lede">
+      Your teacher is running a small pilot with about thirty pupils. This page explains what it involves,
+      exactly what is recorded, and how to say yes or no. It takes three minutes to read, and nothing happens until you say yes.
+    </p>
+  </header>
+
+  <section>
+    <h2>Who decides, and who holds the account</h2>
+    <div class="card age">
+      <h3>Pupils under 13</h3>
+      <p>A parent or guardian decides whether the pupil takes part. If the pupil is in the app group, the parent or guardian creates the account with their own email address. The pupil does the practising.</p>
+    </div>
+    <div class="card age">
+      <h3>Pupils aged 13 to 17</h3>
+      <p>The pupil can create their own account. We ask a parent or guardian to read this page too. Either of them can say no.</p>
+    </div>
+    <div class="card age">
+      <h3>Adult pupils, 18 or over</h3>
+      <p>You decide for yourself and hold your own account. Wherever this page says "the pupil", that is you.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What the pupil does</h2>
+    <p>
+      After each lesson your teacher writes down what to work on and for how many minutes a day. What happens next
+      depends on the group. Your teacher will tell you which group the pupil is in. Both groups matter equally:
+      without both, we cannot tell whether the app helps.
+    </p>
+    <div class="groups">
+      <div class="group app">
+        <span class="chip">On the app</span>
+        <h3>A short guided session each day</h3>
+        <p>
+          The app turns the teacher's notes into a short session for each day. At the end, the pupil ticks what they
+          worked on and writes one sentence about how it went. The app records the rest by itself, so there is
+          nothing else to fill in.
+        </p>
+      </div>
+      <div class="group diary">
+        <span class="chip">On the paper diary</span>
+        <h3>One short form a week</h3>
+        <p>
+          The pupil writes down the minutes they practised each day. On the evening before each lesson, your teacher
+          sends a form that takes about a minute. It asks for the minutes practised each day and two ratings:
+        </p>
+        <ul>
+          <li>How ready do you feel for the lesson?</li>
+          <li>How much did you want to practise this week?</li>
+        </ul>
+        <p>
+          Each rating is a number from 1 to 5: <span class="scale">1 means "not at all" and 5 means "completely"</span>.
+          The app asks its group the same two questions, so the two groups can be compared fairly.
+          For a pupil under 13, a parent or guardian fills in the form with them.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="record">
+    <h2>What is recorded</h2>
+    <p>Everything is either logged by the app as the pupil uses it, written on the diary form, or entered by your teacher after a lesson. There is nothing else.</p>
+    <table>
+      <thead>
+        <tr><th>What</th><th>Where it comes from</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Days and minutes practised</td><td>The app's own clock, or the paper diary.</td></tr>
+        <tr><td>Which sessions were finished</td><td>Ticked by the pupil at the end of a session.</td></tr>
+        <tr><td>One sentence about how it went</td><td>Typed by the pupil at the end of a session. They can say it out loud instead: the phone or tablet turns the speech into text, and only the text is saved. Stuckato never receives or keeps the voice.</td></tr>
+        <tr><td>Two ratings, once a week</td><td>How ready the pupil feels for the lesson, and how much they wanted to practise. Each from 1 (not at all) to 5 (completely).</td></tr>
+        <tr><td>Attendance and two ratings from the teacher</td><td>After each lesson: how prepared the pupil was, from 1 (not prepared) to 5 (fully prepared), and their progress since the last lesson, from 1 (none) to 5 (a great deal).</td></tr>
+        <tr><td>A sound recording of the pupil playing, only if they choose</td><td>If the pupil uses "Play with the backing track", the app records the sound of them playing along so that your teacher can listen. It is sound only, never video for anyone under 18, and it is always optional. For a pupil under 13, the app asks a grown-up before a recording is saved. Pupils aged 18 or over who wish to share a video with their teacher for extra feedback can do so. This is optional.</td></tr>
+        <tr><td>Scores from the practice games</td><td>The app group has short games around each session: a rhythm game, an ear warm-up, a one-minute review of something from an earlier week, a tempo ladder for the tricky bit, a treat box, weekly quests, a mystery tune across the week and a quiz about the piece before the lesson. The app keeps the scores (stars, how many echoes matched, how the pupil rated the review, the speed reached on the ladder, quiz answers) with that day's practice, and the teacher sees them.</td></tr>
+        <tr><td>A voice note from the teacher</td><td>After a lesson the teacher can record up to a minute for the pupil, which plays in the app. It is the teacher's voice, not the pupil's, and only that pupil, the account holder and the teacher can hear it.</td></tr>
+        <tr><td>Listen back</td><td>The pupil can record two short takes of a tricky bit and play them back to compare. These stay on the phone or tablet and are thrown away straight after: nothing is uploaded or kept, apart from which take the pupil thought sounded better.</td></tr>
+        <tr><td>Sight-reading</td><td>Now and then the pupil gets a short new piece to read, with thirty seconds to look first, as in graded exams. They either rate how it went, or, only if the teacher switches it on and you say yes to sound recordings (box 3), record one try for the teacher to hear and go through at the lesson. For a pupil under 13 a grown-up confirms before it is saved.</td></tr>
+        <tr><td>A weekly summary email</td><td>On the morning of each lesson, the account holder (the parent, for a pupil under 13) gets one email with the week: days and minutes practised, what was worked on, the teacher's last line and the quiz result. It can be switched off in the app.</td></tr>
+        <tr><td>Your agreement</td><td>The names and answers you send with the form at the bottom of this page. It is saved securely and emailed to your teacher, as the record that you agreed. If you stop, it is kept as the record of when you agreed and when you stopped, and nothing else.</td></tr>
+        <tr><td>A short questionnaire at the end, app group only</td><td>In the last week, a two-minute set of questions: a few for the pupil (whether the app made them want to practise more and enjoy lessons more, what they liked and didn't) and a few for the parent (how aware you feel of your child's progress, how happy you are with the app, whether you would recommend it or pay for it). Every question is optional, and answers are looked at by pupil code, not by name.</td></tr>
+        <tr><td>The ear warm-up ("Echo it")</td><td>The pupil hears three or four notes and sings or plays them back, or taps them on screen. When they sing or play, the phone or tablet listens to compare the notes and then throws the sound away. Only for a pupil aged 13 or over who has said yes to sound recordings (box 3 below) can a try the app could not hear clearly be saved for the teacher to listen to. For a pupil under 13 nothing from the ear warm-up is ever saved.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Who sees it</h2>
+    <div class="card">
+      <p>
+        <strong>Your teacher sees their own pupils' information and nothing else.</strong> It is the same
+        information a teacher would keep in a notebook, kept more tidily.
+      </p>
+      <p>
+        <strong>The small team that runs Stuckato</strong> can reach the database in order to keep it working. They
+        look at an individual account only to fix a fault someone has reported.
+      </p>
+      <p>
+        <strong>Names are removed before the results are looked at.</strong> Each pupil has a short code, and the
+        results are analysed by code, not by name. Your teacher keeps the list that links codes to pupils.
+      </p>
+      <p>
+        Nothing is sold, there is no advertising, and the information is not passed to anyone else. The
+        <a href="https://stuckato.app/privacy">privacy page</a> lists every service the app relies on and how to delete an account.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What we do not do</h2>
+    <div class="no">
+      <div><span class="x">&times;</span><span><strong>We do not score the pupil's playing.</strong> The app never tells a pupil they played something wrong. In the ear warm-up it only says "spot on" or "close, have another listen". A recording goes to your teacher to listen to, and nowhere else.</span></div>
+      <div><span class="x">&times;</span><span><strong>We do not rank pupils against each other.</strong> There is no leaderboard and no comparison between pupils.</span></div>
+      <div><span class="x">&times;</span><span><strong>We do not use it to chase anyone.</strong> A week that goes badly is information, not a telling-off.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>When it runs</h2>
+    <div class="card">
+      <h3>Before Christmas: saying yes</h3>
+      <p>Please read this page and send your teacher the agreement at the bottom before your last lesson before Christmas, and by Friday 11 December 2026 if you can. Nothing is recorded before January.</p>
+    </div>
+    <div class="card">
+      <h3>The first week back: getting set up</h3>
+      <p>App group: your teacher helps the pupil sign up at their first lesson of the new term. Diary group: there is nothing to set up.</p>
+    </div>
+    <div class="card">
+      <h3>The pilot: four weeks</h3>
+      <p>From Monday 11 January to Sunday 7 February 2027, alongside normal lessons, finishing before the February half-term.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The rule written down in advance</h2>
+    <div class="rule-box">
+      <p class="k">Agreed before the pilot started, so the line cannot be moved afterwards</p>
+      <p class="big">If 60% of pupils on the app are still practising at least twice a week in week four, the pilot continues. Under 50%, it stops, and we say so.</p>
+      <p style="margin-top:12px;color:var(--muted);font-size:0.94rem">
+        About thirty pupils over four weeks is a pilot, not a trial. We will report what changed and what we think
+        caused it. We will not claim it proves anything.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Saying no, or stopping</h2>
+    <p>
+      Taking part is entirely your choice. Saying no changes nothing about lessons, which carry on exactly as before.
+    </p>
+    <p>
+      You can stop at any point, without giving a reason, by telling your teacher. If you ask, the pupil's
+      information is deleted. If you stop partway through, what was collected up to then is left out of the results,
+      unless you are happy for it to be kept.
+    </p>
+  </section>
+
+  <section id="agree">
+    <h2>Saying yes</h2>
+    <p>
+      If you are happy to take part, fill in this short agreement and press <strong>Send my agreement</strong>. It goes
+      straight to your teacher, who keeps it as the record that you agreed. For a pupil under 18, a parent or guardian
+      fills it in. For a pupil aged 13 to 17, please fill it in together.
+    </p>
+
+    <form class="card agree" id="agreeForm" novalidate>
+      <fieldset>
+        <legend>Who is filling this in?</legend>
+        <label class="opt"><input type="radio" name="who" value="parent" checked><span>A parent or guardian of a pupil under 18</span></label>
+        <label class="opt"><input type="radio" name="who" value="adult"><span>The pupil, aged 18 or over</span></label>
+      </fieldset>
+
+      <label class="field" id="pupilField"><span>Pupil's first name</span><input type="text" id="pupilName" autocomplete="off" maxlength="40"></label>
+      <label class="field"><span>Your full name</span><input type="text" id="signName" autocomplete="name" maxlength="80"></label>
+
+      <div class="ticks">
+        <label class="tick"><input type="checkbox" id="c1"><span id="t1">I have read this page (version of 29 November 2026) and I agree to the pupil taking part in the four-week pilot, from 11 January to 7 February 2027.</span></label>
+        <label class="tick"><input type="checkbox" id="c2"><span id="t2">I agree to the information listed under "What is recorded" being collected, seen by our teacher, and used without names to work out the results of the pilot.</span></label>
+        <label class="tick"><input type="checkbox" id="c3"><span><span class="optional">Optional, app group only</span><span id="t3">I agree to sound recordings of the pupil playing along with a backing track, echoing notes in the ear warm-up, or sight-reading a short piece, being saved for our teacher to listen to.</span></span></label>
+      </div>
+
+      <p class="small">
+        Typing your name counts as your signature. You can change your mind at any time by telling your teacher.
+      </p>
+
+      <label class="hp" aria-hidden="true">Leave this empty <input type="text" name="website" id="website" tabindex="-1" autocomplete="off"></label>
+
+      <button type="submit" class="go" id="sendBtn">Send my agreement</button>
+      <p class="err" id="agreeErr" role="alert" hidden></p>
+
+      <div class="out" id="agreeOut" hidden>
+        <h3>Sent. Thank you!</h3>
+        <p id="sentWhen">Your teacher has your agreement, and it is saved as the record that you agreed. There is nothing else to do.</p>
+        <p class="small">A copy for your own records, if you would like one:</p>
+        <textarea id="agreeText" rows="12" readonly aria-label="A copy of your agreement"></textarea>
+        <div class="row">
+          <button type="button" id="copyBtn">Copy</button>
+          <span class="done" id="copyDone" role="status" hidden>Copied.</span>
+        </div>
+      </div>
+    </form>
+
+    <p class="small fallback">
+      Prefer not to use the form? Reply to your teacher's message with these words instead, and your teacher will record it:
+      <q>I have read the Stuckato pilot page (version of 29 November 2026) and I agree to [pupil's first name] taking part. [Your full name]</q>
+    </p>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <p>
+      Ask your teacher at a lesson, or email <a href="mailto:hello@stuckato.app">hello@stuckato.app</a>. If something on
+      this page is unclear, please tell us, as someone else may have the same question.
+    </p>
+  </section>
+
+  <footer>
+    <p>Stuckato is a practice app for music pupils and their teachers, made by Stuckato Ltd, a company registered in England and Wales (company number 17605144; registered office: c/o NJF Accounts Ltd, 21 Springfields, Poringland, Norwich NR14 7RG).</p>
+    <p>stuckato.app &middot; hello@stuckato.app &middot; Pilot: 11 January to 7 February 2027</p>
+    <p>This page: version of 29 November 2026.</p>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var VERSION = '29 November 2026';   // change this, and the three mentions in the page text, whenever the page's content changes
+  var form = document.getElementById('agreeForm');
+  if (!form) return;
+  var $ = function(id){ return document.getElementById(id); };
+  var isAdult = function(){ return form.elements.who.value === 'adult'; };
+
+  var words = {
+    parent: [
+      'I have read this page (version of ' + VERSION + ') and I agree to the pupil taking part in the four-week pilot, from 11 January to 7 February 2027.',
+      'I agree to the information listed under "What is recorded" being collected, seen by our teacher, and used without names to work out the results of the pilot.',
+      'I agree to sound recordings of the pupil playing along with a backing track, echoing notes in the ear warm-up, or sight-reading a short piece, being saved for our teacher to listen to.'
+    ],
+    adult: [
+      'I have read this page (version of ' + VERSION + ') and I agree to take part in the four-week pilot, from 11 January to 7 February 2027.',
+      'I agree to the information listed under "What is recorded" being collected, seen by my teacher, and used without names to work out the results of the pilot.',
+      'I agree to sound recordings of me playing along with a backing track, echoing notes in the ear warm-up, or sight-reading a short piece, being saved for my teacher to listen to.'
+    ]
+  };
+
+  function setWho(){
+    var w = words[isAdult() ? 'adult' : 'parent'];
+    $('t1').textContent = w[0]; $('t2').textContent = w[1]; $('t3').textContent = w[2];
+    $('pupilField').hidden = isAdult();
+    $('agreeOut').hidden = true;
+  }
+  Array.prototype.forEach.call(form.elements.who, function(r){ r.addEventListener('change', setWho); });
+  setWho();
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var adult = isAdult();
+    var pupil = $('pupilName').value.trim(), name = $('signName').value.trim();
+    var err = $('agreeErr'), missing = '';
+    if (!adult && !pupil) missing = "Please type the pupil's first name.";
+    else if (name.split(/\s+/).filter(Boolean).length < 2) missing = 'Please type your full name, first name and surname.';
+    else if (!$('c1').checked || !$('c2').checked) missing = 'Please tick the first two boxes. Without both, the pupil cannot take part.';
+    if (missing){ err.textContent = missing; err.hidden = false; $('agreeOut').hidden = true; return; }
+    err.hidden = true;
+
+    var w = words[adult ? 'adult' : 'parent'];
+    var btn = $('sendBtn'); btn.disabled = true; btn.textContent = 'Sending…'; $('agreeOut').hidden = true;
+    var payload = { who: adult ? 'adult' : 'parent', pupil: pupil, name: name, c1: true, c2: true, c3: $('c3').checked, version: VERSION, website: $('website').value };
+    var fail = function(msg){
+      err.textContent = msg || 'Your agreement was not sent. Please check your connection and press Send again.';
+      err.hidden = false; btn.disabled = false; btn.textContent = 'Send my agreement';
+    };
+    fetch('/api/agreement', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { ok: r.ok && j.ok, j: j }; }); })
+      .then(function(x){
+        if (!x.ok) return fail(x.j && x.j.error);
+        var when = x.j.when || new Date().toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'});
+        var lines = [
+          'STUCKATO PILOT: MY AGREEMENT',
+          'Information page: version of ' + VERSION,
+          adult ? 'Pupil (aged 18 or over): ' + name : 'Pupil: ' + pupil,
+          adult ? null : 'Agreed by: ' + name + ', parent or guardian',
+          'Sent: ' + when,
+          '',
+          '1. ' + w[0] + ' YES',
+          '2. ' + w[1] + ' YES',
+          '3. ' + ($('c3').checked ? w[2] + ' YES' : w[2].replace('I agree', 'I do not agree')),
+          '',
+          'I know I can change my mind at any time by telling ' + (adult ? 'my' : 'our') + ' teacher.'
+        ].filter(function(l){ return l !== null; });
+        $('agreeText').value = lines.join('\n');
+        $('copyDone').hidden = true;
+        Array.prototype.forEach.call(form.querySelectorAll('input'), function(el){ el.disabled = true; });
+        btn.hidden = true;
+        $('agreeOut').hidden = false;
+        $('agreeOut').scrollIntoView({behavior:'smooth', block:'nearest'});
+      })
+      .catch(function(){ fail(); });
+  });
+
+  $('copyBtn').addEventListener('click', function(){
+    var t = $('agreeText');
+    var ok = function(){ $('copyDone').textContent = 'Copied.'; $('copyDone').hidden = false; };
+    var manual = function(){
+      t.focus(); t.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (x) {}
+      if (done) ok();
+      else { $('copyDone').textContent = 'Press and hold the text to copy it.'; $('copyDone').hidden = false; }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual);
+    else manual();
+  });
+})();
+</script>
+
+</body>
+</html>

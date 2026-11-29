@@ -414,6 +414,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
   let sb=null, me=null, cfg=null; // me: {role, name, studio, code, studio_id, voice_ready, voice_id}
   async function authHeaders(){ if(!sb) return {}; const {data:{session}}=await sb.auth.getSession(); return session?{authorization:'Bearer '+session.access_token}:{}; }
   let students=[]; // [{user_id, data}]
+  let agreements=null; // pilot agreements for this teacher's studio; null = not a pilot studio, card and gate stay hidden
   let current=null; // selected student (teacher) or self (student): {user_id, data}
   let pushTimer=null;
 
@@ -457,6 +458,43 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
     if(mode==='demo') return;
     const {data,error}=await sb.rpc('practicigo_students_list'); if(error){ console.warn(error); return; }
     students=(data||[]).map(r=>({user_id:r.user_id, data:Object.assign(blankDoc(''), r.data||{})}));
+    if(me?.role==='teacher') await loadAgreements();
+  }
+  // ------------------------------------------------------------ pilot agreements (v0.15): sent from stuckato.app/pilot or recorded by the teacher
+  async function loadAgreements(){
+    if(!await pilotStudio()){ agreements=null; return; }
+    const r=await tbl(sb.from('practicigo_pilot_agreements').select('*').order('created_at',{ascending:false}));
+    agreements=r.error?(agreements||[]):(r.data||[]);
+  }
+  async function pilotStudio(){ const r=await rpc('practicigo_is_pilot_studio'); return !r.error&&r.data===true; }
+  const activeAgreements=()=>(agreements||[]).filter(a=>!a.withdrawn_at);
+  const agreementOf=d=>{ const id=d?.profile?.agreementId; return id?activeAgreements().find(a=>a.id===id)||null:null; };
+  const agName=a=>a.who==='adult'?a.signer_name:a.pupil_name;
+  const agDate=a=>new Date(a.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  function agreementsCard(){
+    if(agreements===null) return '';
+    const act=activeAgreements(), gone=(agreements||[]).filter(a=>a.withdrawn_at);
+    const linked=new Set(students.map(s=>s.data.profile?.agreementId).filter(Boolean));
+    const row=a=>`<div class="flag"><span><b>${h(agName(a))}</b>${a.who==='adult'?' (adult)':` · ${h(a.signer_name)}`} · ${h(agDate(a))} · recordings ${a.agree_sound?'yes':'no'} · ${a.source==='message'?'by message':'by the page'}${linked.has(a.id)?' · <span class="pill on">linked</span>':''}</span><button class="btn sm quiet" data-agwd="${h(a.id)}">Withdrawn</button></div>`;
+    return `<div class="card" id="agCard"><div class="label">Pilot agreements · ${act.length}</div>
+      ${act.length?act.map(row).join(''):'<p class="note" style="margin:0">None yet. They appear here the moment a family presses Send on stuckato.app/pilot.</p>'}
+      ${gone.length?`<details style="margin-top:8px"><summary class="note">Withdrawn (${gone.length})</summary>${gone.map(a=>`<div class="flag"><span style="text-decoration:line-through">${h(agName(a))} · ${h(a.signer_name)}</span><span class="note" style="margin:0">${h(new Date(a.withdrawn_at).toLocaleDateString('en-GB'))}</span></div>`).join('')}</details>`:''}
+      <details style="margin-top:10px"><summary><b>Add one that came by message</b></summary>
+        <div class="grid2" style="margin-top:8px"><div><label class="l" for="agPupil">Pupil's first name</label><input id="agPupil" maxlength="40"></div><div><label class="l" for="agSigner">Full name of who agreed</label><input id="agSigner" maxlength="80"></div></div>
+        <div class="row" style="margin-top:8px"><label class="switch"><input type="checkbox" id="agAdult"> The pupil is 18 or over</label><label class="switch"><input type="checkbox" id="agSound"> They said yes to recordings (box 3)</label></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="agAdd">Record agreement</button><span class="status" id="agStatus" style="margin:0"></span></div>
+        <div class="note">Only when their message says they read the page and agree. It counts the same as one sent from the page.</div></details>
+      <div class="note">A pupil is in the pilot only once their agreement is linked on their page. Pupils without one are left out of the pilot data.</div></div>`;
+  }
+  function wireAgreements(){
+    const add=$('#agAdd'); if(add) add.onclick=async()=>{ const pupil=$('#agPupil').value.trim(), signer=$('#agSigner').value.trim(), adult=$('#agAdult').checked;
+      if((!adult&&!pupil)||signer.split(/\s+/).filter(Boolean).length<2){ $('#agStatus').textContent='Add the pupil\'s first name and the full name of who agreed.'; return; }
+      const r=await rpc('practicigo_add_agreement',{pupil:adult?signer:pupil, signer, adult, sound:$('#agSound').checked});
+      if(r.error){ $('#agStatus').textContent='Could not save it. Try again.'; return; }
+      await loadAgreements(); toast('Agreement recorded.'); renderTeacher(); };
+    $$('[data-agwd]').forEach(b=>b.onclick=async()=>{ if(!confirm('Mark this agreement as withdrawn? The pupil leaves the pilot data. It stays here as a record.')) return;
+      const r=await rpc('practicigo_withdraw_agreement',{aid:b.dataset.agwd}); if(r.error){ toast('Could not change it. Try again.'); return; }
+      await loadAgreements(); toast('Marked as withdrawn.'); renderTeacher(); });
   }
 
   // ------------------------------------------------------------ routing
@@ -2212,7 +2250,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
   }
   function pilotCSV(){
     const now=new Date().toISOString(); const rows=[METRICS.map(m=>m[0])];
-    for(const st of students) ((st.data||{}).weeks||[]).forEach((w,k)=>rows.push(weekRow(st,w,k,now)));
+    for(const st of students){ if(agreements!==null&&!agreementOf(st.data)) continue; ((st.data||{}).weeks||[]).forEach((w,k)=>rows.push(weekRow(st,w,k,now))); }
     const esc=v=>{ v=String(v??''); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
     return rows.map(r=>r.map(esc).join(',')).join('\n')+'\n';
   }
@@ -2225,7 +2263,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
   function renderTeacher(){
     const v=$('#v-teacher');
     const list=students.map(s=>{ const d=s.data; const w=d.weeks&&d.weeks.length?d.weeks[d.weeks.length-1]:null; const flags=(d.flags||[]).filter(f=>!f.resolved).length;
-      return `<div class="student" data-sid="${h(s.user_id)}"><div><div class="n">${h(d.profile?.name||'Pupil')}</div><div class="m">${h(d.profile?.instrument||'')} · ${h(levelLabel(d.profile?.level))}${groupsOf(d).length?' · '+h(groupsOf(d).join(', ')):''}${d.profile?.minutes?` · ${d.profile.minutes} min a day`:''}${w?` · this week ${doneCount(w)}/${w.sessions.length}`:' · no week set'}${(()=>{ const at=(w?.done||[]).map(x=>x.at||'').sort().pop(); return at&&at.slice(0,10)===today()?` · <b>finished today ${h(timeOf(at))}</b>`:''; })()}${w&&pendingDone(w)?' · <b>sentence missing</b>':''}${w&&w.recording&&!w.recording.heard?' · <b>play-through to hear</b>':''}${goalLight(d)?` · ${lightHTML(d)}`:''}${flags?` · <b style="color:var(--danger)">${flags} flagged</b>`:''}</div></div><span class="pill">open</span></div>`; }).join('');
+      return `<div class="student" data-sid="${h(s.user_id)}"><div><div class="n">${h(d.profile?.name||'Pupil')}${agreements!==null&&!agreementOf(d)?' <span class="pill" style="border-color:var(--danger);color:var(--danger)">No agreement yet</span>':''}</div><div class="m">${h(d.profile?.instrument||'')} · ${h(levelLabel(d.profile?.level))}${groupsOf(d).length?' · '+h(groupsOf(d).join(', ')):''}${d.profile?.minutes?` · ${d.profile.minutes} min a day`:''}${w?` · this week ${doneCount(w)}/${w.sessions.length}`:' · no week set'}${(()=>{ const at=(w?.done||[]).map(x=>x.at||'').sort().pop(); return at&&at.slice(0,10)===today()?` · <b>finished today ${h(timeOf(at))}</b>`:''; })()}${w&&pendingDone(w)?' · <b>sentence missing</b>':''}${w&&w.recording&&!w.recording.heard?' · <b>play-through to hear</b>':''}${goalLight(d)?` · ${lightHTML(d)}`:''}${flags?` · <b style="color:var(--danger)">${flags} flagged</b>`:''}</div></div><span class="pill">open</span></div>`; }).join('');
     const parts=partsOf(); const groups=allGroups();
     const unplaced=students.filter(s=>!groupsOf(s.data).length&&!s.data.profile?.groupsOk);
     const unplacedCard=(students.length&&groups.length&&unplaced.length)?`<div class="box" style="border-color:var(--danger)"><div class="label" style="color:var(--danger)">Not in a group</div><p style="margin:0 0 8px">${unplaced.length===1?'This pupil is':'These pupils are'} in no group. Check whether they should be.</p>
@@ -2245,6 +2283,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
           <div class="card"><div class="label">Pupils</div>${list||'<div class="note" style="margin:0">Pupils appear here when they join with your code.</div>'}</div>
           <div class="card"><div class="label">Pilot data</div><p style="margin:0 0 10px">Everything the pilot measures, one row per pupil per week.</p><button class="btn sm" id="csvBtn">Export CSV</button>
             <details class="defs" style="margin-top:12px"><summary>What each column means</summary><dl>${METRICS.map(([k,v])=>`<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join('')}</dl></details></div>
+          ${agreementsCard()}
         </div>
         <div>
           <div class="card" id="groupCard" style="cursor:pointer"><div class="label">After a rehearsal</div><p style="margin:0">One note, a week for the whole choir or orchestra, or section by section.</p></div>
@@ -2256,7 +2295,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
     $$('[data-sid]').forEach(el=>el.onclick=()=>{ current=students.find(s=>s.user_id===el.dataset.sid); renderTStudent(); show('tstudent'); });
     const cb=$('#csvBtn'); if(cb) cb.onclick=downloadCSV;
     const vc=$('#voiceCard'); if(vc) vc.onclick=renderVoice;
-    const gc=$('#groupCard'); if(gc) gc.onclick=renderGroup; wireMessageForm();
+    const gc=$('#groupCard'); if(gc) gc.onclick=renderGroup; wireMessageForm(); wireAgreements();
     $$('[data-gok]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const st=students.find(s=>s.user_id===b.dataset.gok); if(!st) return; st.data.profile.groupsOk=true; try{ await saveStudent(st); }catch(err){} renderTeacher(); });
     $$('[data-gopen]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); current=students.find(s=>s.user_id===b.dataset.gopen); renderTStudent(); show('tstudent'); const g=$('#pGroups'); if(g){ g.scrollIntoView({block:'center'}); g.focus(); } });
     $$('#bkTo2 input').forEach(i=>i.onchange=()=>{ if(i.value!=='*'&&i.checked) $('#bkTo2 input[value="*"]').checked=false; });
@@ -2309,6 +2348,8 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
           <div style="grid-column:1/-1"><label class="l" for="pReward">The reward at six tokens (a full week or two)</label><input id="pReward" value="${h(p.reward||'')}" placeholder="e.g. a hot chocolate after the next lesson, a new set of strings, a sheet-music voucher"><div class="note" style="margin:4px 0 0">Named by you, a parent or the school. Small, occasional, from a real person. The pupil sees it on their Journey.</div></div>
           <div><label class="l" for="pMin">Minutes a day (you set this)</label><input type="number" id="pMin" min="10" max="120" step="5" value="${h(p.minutes||levelMinutes(p.level))}"><div class="note" style="margin:4px 0 0">Suggested for the level: ${levelMinutes(p.level)} (grades 1 to 2 up to 30, 3 to 4 up to 45, 5 and above up to 60). Change it and it sticks.${+p.selfMinutes?' '+h(p.name||'The pupil')+' has set their own target: '+h(p.selfMinutes)+' min.':''}</div>${(p.targetLog||[]).length?`<div class="note" style="margin:6px 0 0"><b>Target changes:</b> ${(p.targetLog||[]).slice(-5).reverse().map(x=>`${h(x.name)} (${h(x.by)}) ${h(x.from)} to ${h(x.to)} min, ${h(fmt(x.at.slice(0,10)))}`).join(' · ')}</div>`:''}</div>
           <div><label class="l">When they finish</label><label class="switch" style="font-size:15px;color:var(--ink)"><input type="checkbox" id="pNotify" ${p.notifyFinish?'checked':''}> Tell me when they finish a session</label><div class="note" style="margin:4px 0 0">An email the moment they write their sentence. Either way, "finished today" shows in your pupil list.</div></div>
+          ${agreements!==null?(()=>{ const taken=new Set(students.filter(s=>s!==current).map(s=>s.data.profile?.agreementId).filter(Boolean)); const opts=activeAgreements().filter(a=>!taken.has(a.id)); const cur=agreementOf(d);
+            return `<div style="grid-column:1/-1"><label class="l" for="pAgree">Pilot agreement</label><select id="pAgree"><option value="">None yet: not in the pilot</option>${opts.map(a=>`<option value="${h(a.id)}" ${cur&&cur.id===a.id?'selected':''}>${h(agName(a))} · ${h(a.signer_name)} · ${h(agDate(a))} · recordings ${a.agree_sound?'yes':'no'}</option>`).join('')}</select><div class="note" style="margin:4px 0 0">${cur?'In the pilot. Recordings (box 3): '+(cur.agree_sound?'yes.':'no, so keep recording switched off for this pupil.'):'Pick the agreement that matches this pupil. Until then they are left out of the pilot data.'}</div></div>`; })():''}
           <div style="grid-column:1/-1"><div class="label" style="margin-top:6px">Before the pilot (baseline, fill in once)</div><div class="grid2">
             <div><label class="l" for="bW1Days">Diary week 1: days practised</label><input type="number" id="bW1Days" min="0" max="7" value="${h(d.baseline?.w1Days??'')}"></div>
             <div><label class="l" for="bW1Min">Diary week 1: minutes in total</label><input type="number" id="bW1Min" min="0" max="1500" value="${h(d.baseline?.w1Minutes??'')}"></div>
@@ -2344,7 +2385,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
     $('#pLevel').onchange=()=>{ $('#pMin').value=levelMinutes($('#pLevel').value); };
     $('#xAdd').onclick=()=>{ const t=$('#xText').value.trim(); if(!t) return; d.extras=d.extras||[]; d.extras.push({id:uid(), text:t, at:new Date().toISOString(), done:false, by:me?.name||''}); saveCurrent(); renderTStudent(); toast('Added to their week.'); };
     $$('[data-xrm]').forEach(b=>b.onclick=()=>{ d.extras=(d.extras||[]).filter(x=>x.id!==b.dataset.xrm); saveCurrent(); renderTStudent(); });
-    $('#pSave').onclick=()=>{ p.instrument=$('#pInst').value.trim()||'violin'; { const ag=$('#pAge').value; p.adult=ag==='18'; p.over13=ag!=='u13'; } p.part=$('#pPart').value.trim(); p.level=$('#pLevel').value||'beginner'; p.goalLabel=$('#pGoal').value.trim(); p.goalDate=$('#pGoalDate').value; p.sessionsPerWeek=+$('#pSpw').value||7; { const was=+(p.minutes||0), nw=+$('#pMin').value||levelMinutes(p.level); if(was&&was!==nw) logTarget(d,'teacher',was,nw); p.minutes=nw; } { const gs=$('#pGroups').value.split(',').map(x=>x.trim()).filter(Boolean); p.groups=[...new Set(gs)]; if(gs.length) p.groupsOk=false; } p.notifyFinish=$('#pNotify').checked; p.reward=$('#pReward').value.trim(); const nv=id=>$('#'+id).value===''?null:+$('#'+id).value; d.baseline={w1Days:nv('bW1Days'), w1Minutes:nv('bW1Min'), w2Days:nv('bW2Days'), w2Minutes:nv('bW2Min'), attendedOf4:$('#bAtt').value===''?null:+$('#bAtt').value, prepared:scaleVal('bPrep'), progress:scaleVal('bProg'), at:d.baseline?.at||new Date().toISOString()}; p.stages=$('#pStages').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{ const m=l.match(/^(.*?)[,:·]?\s*(\d+)?\s*(weeks?)?$/i); return {name:(m&&m[1]||l).replace(/[,:·]\s*$/,'').trim(), weeks:+(m&&m[2])||1}; }).filter(x=>x.name); saveCurrent(); toast('Profile saved.'); };
+    $('#pSave').onclick=()=>{ p.instrument=$('#pInst').value.trim()||'violin'; { const ag=$('#pAge').value; p.adult=ag==='18'; p.over13=ag!=='u13'; } p.part=$('#pPart').value.trim(); p.level=$('#pLevel').value||'beginner'; p.goalLabel=$('#pGoal').value.trim(); p.goalDate=$('#pGoalDate').value; p.sessionsPerWeek=+$('#pSpw').value||7; { const was=+(p.minutes||0), nw=+$('#pMin').value||levelMinutes(p.level); if(was&&was!==nw) logTarget(d,'teacher',was,nw); p.minutes=nw; } { const gs=$('#pGroups').value.split(',').map(x=>x.trim()).filter(Boolean); p.groups=[...new Set(gs)]; if(gs.length) p.groupsOk=false; } p.notifyFinish=$('#pNotify').checked; { const ag=$('#pAgree'); if(ag) p.agreementId=ag.value||null; } p.reward=$('#pReward').value.trim(); const nv=id=>$('#'+id).value===''?null:+$('#'+id).value; d.baseline={w1Days:nv('bW1Days'), w1Minutes:nv('bW1Min'), w2Days:nv('bW2Days'), w2Minutes:nv('bW2Min'), attendedOf4:$('#bAtt').value===''?null:+$('#bAtt').value, prepared:scaleVal('bPrep'), progress:scaleVal('bProg'), at:d.baseline?.at||new Date().toISOString()}; p.stages=$('#pStages').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{ const m=l.match(/^(.*?)[,:·]?\s*(\d+)?\s*(weeks?)?$/i); return {name:(m&&m[1]||l).replace(/[,:·]\s*$/,'').trim(), weeks:+(m&&m[2])||1}; }).filter(x=>x.name); saveCurrent(); toast('Profile saved.'); };
     $$('[data-res]').forEach(b=>b.onclick=()=>{ const f=flags.find(x=>x.id===b.dataset.res); if(f) f.resolved=true; saveCurrent(); renderTStudent(); });
     $$('[data-chk]').forEach(b=>b.onclick=()=>{ const x=(w?.done||[]).find(y=>y.i===+b.dataset.i); if(!x) return; const k=b.dataset.chk; const t=d.tokens||(d.tokens={earned:0,redeemed:0});
       if(k==='no'){ if(x.earned){ t.earned=Math.max(0,(t.earned||0)-(x.breakBonus?2:1)); x.earned=false; x.breakBonus=false; } x.check='no'; }
