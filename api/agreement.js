@@ -53,16 +53,18 @@ export default async function handler(req, res) {
   const saved = (await ins.json())[0];
 
   const when = new Date().toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
-  let emailed = false;
+  let emailed = false, mail = { tried: 0 };
   const resend = process.env.RESEND_API_KEY, to = (cfg.notify_to || []).filter(Boolean);
+  mail.key = !!resend; mail.to = to.length;
   if (resend && to.length) {
     const m = agreementEmail(row, when);
     for (let attempt = 0; attempt < 2 && !emailed; attempt++) {
       const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${resend}`, "content-type": "application/json" },
         body: JSON.stringify({ from: ((process.env.REMINDER_FROM && !/resend\.dev/.test(process.env.REMINDER_FROM)) ? process.env.REMINDER_FROM : "Stuckato <hello@stuckato.app>"), to, subject: m.subject, text: m.text }) });
-      emailed = r.ok;
+      emailed = r.ok; mail.tried++; mail.status = r.status;
+      if (!r.ok) { try { const e = await r.json(); mail.error = String(e.message || e.name || "").slice(0, 200); } catch (e) { mail.error = "unreadable"; } }
     }
     if (emailed) await fetch(`${url}/rest/v1/practicigo_pilot_agreements?id=eq.${saved.id}`, { method: "PATCH", headers: h, body: JSON.stringify({ emailed: true }) });
   }
-  return res.status(200).json({ ok: true, when });
+  return res.status(200).json({ ok: true, when, emailed, mail });
 }
