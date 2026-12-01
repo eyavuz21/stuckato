@@ -59,7 +59,7 @@ export default async function handler(req, res) {
     const m = agreementEmail(row, when);
     for (let attempt = 0; attempt < 2 && !emailed; attempt++) {
       const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${resend}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: process.env.REMINDER_FROM || "Stuckato <onboarding@resend.dev>", to, subject: m.subject, text: m.text }) });
+        body: JSON.stringify({ from: process.env.REMINDER_FROM || "Stuckato <hello@stuckato.app>", to, subject: m.subject, text: m.text }) });
       emailed = r.ok;
     }
     if (emailed) await fetch(`${url}/rest/v1/practicigo_pilot_agreements?id=eq.${saved.id}`, { method: "PATCH", headers: h, body: JSON.stringify({ emailed: true }) });
