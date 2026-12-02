@@ -16,7 +16,7 @@ Stuckato has two sides. The **teacher** writes a thirty-second note after each l
 
 ## What's in v0.17 (2 December 2026): online lessons
 
-A video lesson inside Stuckato, so a teacher who teaches online doesn't need Zoom, and the pupil's week is on screen during the lesson.
+**Switched off until 8 March 2027** (`LESSON_ON`; add `?lesson=1` to the address to try it), so the pilot and the diary group's app month test the same app. A video lesson inside Stuckato, so a teacher who teaches online doesn't need Zoom, and the pupil's week is on screen during the lesson.
 
 - **Start online lesson** on the teacher's pupil page opens `lesson.html` with a brief built from the pupil's week: what to start with (the tricky spot, sessions stopped early and why, a low "ready" score, an unheard play-through, what they worked on most), the days practised, the pupil's own sentences, and last week's checklist to tick **Got it / Keep** during the lesson.
 - The pupil gets a **Join the lesson** card on Today the day before and on lesson day (once the teacher has started a lesson with them once). Each pupil has one fixed room (`doc.lessonRoom`).

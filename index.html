@@ -655,9 +655,11 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
   // ---- Online lesson (v0.16, 2 Dec 2026). The call itself is lesson.html: peer-to-peer video, nothing recorded or stored.
   // The teacher's device builds a brief from the pupil's week and hands it to lesson.html through localStorage; at the
   // end lesson.html leaves what was ticked, which pre-fills the after-lesson note on the same device.
+  // OFF for the pilot and the diary group's app month (to 7 March 2027) so both groups try the same app. ?lesson=1 shows it.
+  const LESSON_ON=(()=>{ try{ return new URLSearchParams(location.search).get('lesson')==='1'; }catch(e){ return false; } })();
   const LESSON_KEY=(k,room)=>`stuckato.lesson.${k}.${room}`; const LESSON_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'/lesson.html':'/lesson';
   function lessonRoomFor(d){ if(!d.lessonRoom){ d.lessonRoom=(uid()+uid()).slice(0,10).toUpperCase(); saveCurrent(); } return d.lessonRoom; }
-  function lessonCallCardHTML(w, tn){ const d=doc(); if(!d.lessonRoom||!w||!w.nextLesson) return ''; const t=today(); if(t!==w.nextLesson&&t!==addDays(w.nextLesson,-1)) return '';
+  function lessonCallCardHTML(w, tn){ const d=doc(); if(!LESSON_ON||!d.lessonRoom||!w||!w.nextLesson) return ''; const t=today(); if(t!==w.nextLesson&&t!==addDays(w.nextLesson,-1)) return '';
     return `<div class="card" style="border-color:var(--ink)"><div class="label">Lesson online${t===w.nextLesson?' today':' tomorrow'}?</div><p style="margin:0 0 10px">If ${h(tn)} teaches you online this week, join from here instead of Zoom. Wear headphones.</p><a class="btn block" href="${LESSON_URL}?room=${encodeURIComponent(d.lessonRoom)}" target="_blank" rel="noopener">Join the lesson</a></div>`; }
   function lessonBrief(d){ const p=d.profile||{}, w=d.weeks.length?d.weeks[d.weeks.length-1]:null; if(!w) return {name:p.name||'Pupil', instrument:p.instrument||'', level:p.level||'', empty:true};
     const done=(w.done||[]).slice().sort((a,b)=>a.i-b.i); const byI=new Map(done.map(x=>[x.i,x]));
@@ -2334,7 +2336,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
       <button class="btn sm quiet" id="backT">← Pupils</button>
       <div class="eyebrow" style="margin-top:10px">Pupil</div><h2 class="big">${h(p.name||'Pupil')}</h2>
       ${(flags.filter(f=>!f.resolved).length||(w&&stillDiffersLine(w)))?`<div class="box" style="border-color:var(--danger)"><h3 style="color:var(--danger)">Flagged for the next lesson</h3>${flags.filter(f=>!f.resolved).map(f=>`<div class="flag"><span>${h(f.text)} <span class="note" style="margin:0">· ${h(fmt(f.at.slice(0,10)))}</span></span><button class="btn sm quiet" data-res="${f.id}">Done</button></div>`).join('')}${w&&stillDiffersLine(w)?`<div class="flag"><span>${h(stillDiffersLine(w))}</span></div>`:''}</div>`:''}
-      <div class="card"><div class="label">Online lesson</div><p style="margin:0 0 10px">Video lesson inside Stuckato, with ${h(p.name||'their')}${p.name?"'s":''} week beside the video. ${h(p.name||'They')} join${p.name?'s':''} from their Today screen on lesson day. Nothing is recorded.</p><button class="btn block" id="lessonCall">Start online lesson</button></div>
+      ${LESSON_ON?'':'<!--'}<div class="card"><div class="label">Online lesson</div><p style="margin:0 0 10px">Video lesson inside Stuckato, with ${h(p.name||'their')}${p.name?"'s":''} week beside the video. ${h(p.name||'They')} join${p.name?'s':''} from their Today screen on lesson day. Nothing is recorded.</p><button class="btn block" id="lessonCall">Start online lesson</button></div>${LESSON_ON?'':'-->'}
       ${w?`<div class="card"><div class="label">This week</div>${staveWeek(w)}<div class="note" style="margin:0">${w.promise?`promised ${h(w.promise)} days · `:''}${(d.milestones||[]).length?`${h(Math.max(...d.milestones))} sessions all told · `:''}${doneCount(w)} of ${w.sessions.length} days done · felt: ${(w.done||[]).map(x=>x.feel).filter(Boolean).join(', ')||'nothing logged yet'} · next lesson ${h(fmt(w.nextLesson))}</div>
         ${workTally(w).length?`<div class="label" style="margin-top:12px">Worked on most this week</div><ul class="ticks" style="margin-top:4px">${workTally(w).map(([it,c])=>`<li style="cursor:default"><span style="flex:1">${h(it)}</span><span class="pill on">${c} ${c===1?'day':'days'}</span></li>`).join('')}</ul>`:'<div class="note">What the pupil ticks after each session appears here, most-worked first, so you can plan the lesson.</div>'}
         ${toolsHTML(w)}<div class="label" style="margin-top:12px">What they wrote, day by day</div>
@@ -2403,7 +2405,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
         <div class="note">Thirty seconds here becomes ${h(p.sessionsPerWeek||7)} daily sessions, a work list the pupil ticks off each day, and a checklist for the lesson. You review before it goes to them.</div></div>
       <div id="previewBox"></div>`;
     $('#backT').onclick=()=>renderTeacher();
-    $('#lessonCall').onclick=()=>startLessonCall(d);
+    { const lc=$('#lessonCall'); if(lc) lc.onclick=()=>startLessonCall(d); }
     prefillFromLesson(d);
     $('#pLevel').onchange=()=>{ $('#pMin').value=levelMinutes($('#pLevel').value); };
     $('#xAdd').onclick=()=>{ const t=$('#xText').value.trim(); if(!t) return; d.extras=d.extras||[]; d.extras.push({id:uid(), text:t, at:new Date().toISOString(), done:false, by:me?.name||''}); saveCurrent(); renderTStudent(); toast('Added to their week.'); };
