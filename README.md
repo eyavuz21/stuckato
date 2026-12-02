@@ -19,12 +19,19 @@ Stuckato has two sides. The **teacher** writes a thirty-second note after each l
 **Switched off until 8 March 2027** (`LESSON_ON`; add `?lesson=1` to the address to try it), so the pilot and the diary group's app month test the same app. A video lesson inside Stuckato, so a teacher who teaches online doesn't need Zoom, and the pupil's week is on screen during the lesson.
 
 - **Start online lesson** on the teacher's pupil page opens `lesson.html` with a brief built from the pupil's week: what to start with (the tricky spot, sessions stopped early and why, a low "ready" score, an unheard play-through, what they worked on most), the days practised, the pupil's own sentences, and last week's checklist to tick **Got it / Keep** during the lesson.
-- The pupil gets a **Join the lesson** card on Today the day before and on lesson day (once the teacher has started a lesson with them once). Each pupil has one fixed room (`doc.lessonRoom`).
+- The pupil gets a **Join the lesson** card on Today the day before and on lesson day (once the teacher has started a lesson with them once). The card opens `/lesson` with no code: the page asks the server for that pupil's current lesson.
+- **Who can join (added 2 December 2026, `api/lesson.js`):**
+  - **A new code for every lesson.** *Start online lesson* asks the server for a code made for that one pupil and lesson (16 random bytes, signed with HMAC-SHA256 using `LESSON_SECRET`, or the service-role key if that isn't set; expires after 8 hours). It is saved to the pupil's record (`doc.lessonRoom`) so their app can find it.
+  - **Signed in, and the right person.** The page sends the user's Supabase sign-in; the server checks, using the database's own row-level security, that they are the teacher of that pupil's studio or the pupil's own family account. Anyone else, including someone holding a forwarded link, gets "This lesson isn't yours." Only then does the server hand out the video channel's name (derived from the code's secret part, never in any link).
+  - **Waiting room.** The pupil knocks; the teacher sees "Sam wants to join" with **Let in / Not now**. The lesson **locks itself** once connected (the teacher can lock or unlock it), and anyone else who knocks is turned away.
+  - **One person only.** After "let in", every message is addressed to the admitted person, and messages from anyone else are dropped (tested: a second browser that sent fake "end", "play along" and video messages had no effect).
+  - **On screen:** "Only you and [name] are in this lesson. Nothing is recorded."
+  - Testing on your own computer: `lesson.html?test=X&as=teacher` and `?test=X&as=pupil` in two tabs skip the server check (localhost only).
 - **Music / Speech** sound: Music turns off noise suppression, echo cancelling and automatic gain and sends Opus stereo at 128 kbit/s without DTX (like Zoom's Original Sound for Musicians). Needs headphones.
 - **Play along**: one person leads, the other plays along; the leader stops hearing the follower so the delay can't drag them. Playing in time together isn't possible over a normal video call (ensembles need under about 25 ms each way; calls are 70 to 300 ms), and the **delay meter** shows the real figure.
 - At the end, what was ticked and the lesson notes fill in the after-lesson note on the teacher's page (same device, through localStorage), so the teacher only checks it and writes the week.
 - **Privacy:** video and sound go directly between the two browsers (WebRTC, encrypted); nothing is recorded or stored. Supabase Realtime only passes the connection messages. Google's STUN servers see the two IP addresses. Optional TURN relay for networks that block direct calls: set `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` on Vercel (served by `/api/config`).
-- Not yet: a TURN relay (some school/office networks will fail), testing on real phones, a group lesson (one teacher, one pupil only).
+- Not yet: a `LESSON_SECRET` of its own on Vercel (it falls back to the service-role key), a TURN relay (some school/office networks will fail), testing on real phones, a group lesson (one teacher, one pupil only).
 
 ## What's in v0.16 (26 November 2026): practice science
 

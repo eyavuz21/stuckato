@@ -69,6 +69,11 @@ ul.start{margin:0; padding-left:18px} ul.start li{margin-bottom:6px}
 .todo .t{flex:1}
 .todo .seg button{padding:4px 10px; font-size:13px}
 #summary pre{white-space:pre-wrap; font:inherit; margin:0}
+.private{margin:8px 0 0; font-size:14px; font-weight:600}
+.private::before{content:"🔒 "}
+.banner.knock{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.banner.knock .kb{display:flex; gap:8px; margin-left:auto}
+.banner.knock button{padding:6px 14px}
 @media (max-width:860px){ #call{grid-template-columns:1fr} .stage{aspect-ratio:3/4} .stage video#self{width:32%} }
 </style>
 </head>
@@ -82,13 +87,10 @@ ul.start{margin:0; padding-left:18px} ul.start li{margin-bottom:6px}
   <!-- 1. JOIN -->
   <section id="join">
     <div class="card" id="roomCard">
-      <div class="label" id="whoLabel">You are the teacher</div>
-      <h2 id="joinTitle" style="font-size:22px;margin-bottom:8px">Start a lesson</h2>
-      <div id="teacherLink" class="hidden">
-        <p class="note" style="margin:0 0 6px">Send this to your pupil. To try it on your own, open it in another tab or on your phone.</p>
-        <div class="copy"><input id="pupilUrl" readonly><button id="copyBtn">Copy</button></div>
-      </div>
-      <div id="nameRow" style="margin-top:12px"><div class="label">Your name</div><input id="name" placeholder="e.g. Melisande"></div>
+      <div class="label" id="whoLabel">Checking your lesson…</div>
+      <h2 id="joinTitle" style="font-size:22px;margin-bottom:8px">Online lesson</h2>
+      <p class="note" id="whoNote" style="margin:0"></p>
+      <p class="private" id="privJoin" hidden></p>
     </div>
 
     <div class="card">
@@ -115,9 +117,12 @@ ul.start{margin:0; padding-left:18px} ul.start li{margin-bottom:6px}
         <div class="wait" id="waitMsg">Waiting for the other person to join…</div>
         <video id="self" autoplay playsinline muted></video>
         <div class="banner hidden" id="leadBanner"></div>
+        <div class="banner knock hidden" id="knock"><span id="knockText"></span><span class="kb"><button class="solid" id="letIn">Let in</button><button id="notNow">Not now</button></span></div>
       </div>
+      <p class="private" id="privCall"></p>
       <div class="controls">
         <button id="micBtn">Mute</button>
+        <button id="lockBtn" class="hidden">Lock lesson</button>
         <button id="camBtn">Camera off</button>
         <div class="seg" id="modeSeg2"><button data-m="music">Music</button><button data-m="speech">Speech</button></div>
         <span class="spacer"></span>
@@ -159,11 +164,19 @@ ul.start{margin:0; padding-left:18px} ul.start li{margin-bottom:6px}
 const $ = s => document.querySelector(s);
 const FALLBACK = { supabaseUrl: 'https://kmbpulalzwrwbxqtsqal.supabase.co', supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImttYnB1bGFsendyd2J4cXRzcWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyMzQyNzQsImV4cCI6MjEwNDgxMDI3NH0.um_jHE0gqqa8HeWRYw9-u4UQXbUJ7EVLfx_2j_Cs444' }; // public anon key, same one the app ships to every browser
 const qs = new URLSearchParams(location.search);
-let room = (qs.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const isTeacher = !room || qs.get('t') === '1' || qs.get('amp;t') === '1'; // tolerate links pasted as &amp;
-if (!room) { room = Math.random().toString(36).slice(2, 8).toUpperCase(); history.replaceState(null, '', `?room=${room}&t=1`); }
-const role = isTeacher ? 'teacher' : 'pupil';
-const me = Math.random().toString(36).slice(2, 10);
+// Who may join is decided by the server (/api/lesson), never by the link:
+//  - the teacher opens ?room=<code> from the pupil's page; the code is made for one lesson and expires after 8 hours;
+//  - the pupil opens this page with no code from their own Stuckato account and is given their current lesson;
+//  - the video channel's name comes only from the server, after it has checked who is signed in.
+// Then a waiting room: the pupil knocks, the teacher lets them in, and from then on the page ignores anyone else.
+// Testing on this computer only: ?test=<anything>&as=teacher|pupil in two tabs skips the server check.
+const room = (qs.get('room') || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 600);
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const TEST = LOCAL && qs.get('test') ? qs.get('test').replace(/[^A-Za-z0-9]/g, '').slice(0, 20) : '';
+const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+const me = rnd(12);
+let role = null, isTeacher = false, myName = '', auth = null, sb = null;
+let peerId = null, locked = false, knockTimer = null, knocker = null;
 let ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; // TURN relay added from /api/config when set
 let mode = 'music', local = null, pc = null, chan = null, peerName = '', queuedIce = [], leading = null, statsTimer = null, levelRaf = null;
 
@@ -179,12 +192,46 @@ const constraintsFor = m => ({
 });
 
 // ---------- join screen ----------
-$('#whoLabel').textContent = isTeacher ? 'You are the teacher' : 'You are the pupil';
-$('#joinTitle').textContent = isTeacher ? 'Start a lesson' : 'Join your lesson';
-if (isTeacher) { $('#teacherLink').classList.remove('hidden'); $('#pupilUrl').value = `${location.origin}${location.pathname}?room=${room}`; }
-else { $('#call').classList.add('pupil'); $('#brief').classList.add('hidden'); }
-$('#name').value = localStorage.getItem('stuckato.lesson.name') || '';
-$('#copyBtn').onclick = () => { navigator.clipboard.writeText($('#pupilUrl').value); $('#copyBtn').textContent = 'Copied'; };
+$('#joinBtn').disabled = true;
+let mediaReady = false;
+function paintWho() {
+  if (!auth) return;
+  role = auth.role; isTeacher = role === 'teacher'; myName = auth.name;
+  $('#whoLabel').textContent = isTeacher ? 'You are the teacher' : 'You are the pupil';
+  $('#joinTitle').textContent = isTeacher ? `Lesson with ${auth.pupil}` : `Your lesson with ${auth.teacher}`;
+  $('#whoNote').textContent = isTeacher
+    ? `${auth.pupil} joins from their own Stuckato app. You'll be asked to let them in.`
+    : `When you join, ${auth.teacher} will let you in.`;
+  $('#privJoin').textContent = `Only ${auth.pupil} and ${auth.teacher} can join this lesson, and nothing is recorded.`; $('#privJoin').hidden = false;
+  if (!isTeacher) { $('#call').classList.add('pupil'); $('#brief').classList.add('hidden'); }
+  else $('#lockBtn').classList.remove('hidden');
+  $('#joinBtn').disabled = !mediaReady;
+}
+function stopWith(msg) { $('#whoLabel').textContent = 'Online lesson'; $('#whoNote').innerHTML = msg; $('#joinBtn').disabled = true; }
+
+async function authorize() {
+  if (TEST) {
+    const as = qs.get('as') === 'pupil' ? 'pupil' : 'teacher';
+    return { role: as, channel: 'lesson-test-' + TEST, name: as === 'teacher' ? 'Melisande (test)' : 'Sam (test)', pupil: 'Sam (test)', teacher: 'Melisande (test)' };
+  }
+  sb = sb || await supa();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw `Sign in to <a href="/">Stuckato</a> on this device first, then open the lesson from there.`;
+  const r = await fetch('/api/lesson', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(room ? { action: 'join', room } : { action: 'join' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw esc(j.error || 'Could not open the lesson.');
+  return j;
+}
+async function checkIn() {
+  try {
+    const j = await authorize();
+    if (j.waiting) { // pupil, and the teacher hasn't opened today's lesson yet
+      stopWith(`Waiting for ${esc(j.teacher || 'your teacher')} to open the lesson. This page updates by itself.`);
+      setTimeout(checkIn, 8000); return;
+    }
+    auth = j; paintWho();
+  } catch (e) { stopWith(typeof e === 'string' ? e : 'Could not open the lesson. Check your connection and reload.'); }
+}
 
 function paintMode() {
   for (const seg of ['#modeSeg', '#modeSeg2']) for (const b of document.querySelectorAll(seg + ' button')) b.classList.toggle('on', b.dataset.m === mode);
@@ -224,7 +271,8 @@ function startMeter() {
 
 (async () => {
   paintMode();
-  try { local = await getMedia(); $('#preview').srcObject = local; startMeter(); }
+  checkIn();
+  try { local = await getMedia(); $('#preview').srcObject = local; startMeter(); mediaReady = true; if (auth) $('#joinBtn').disabled = false; }
   catch (e) { $('#joinErr').textContent = 'Camera or microphone blocked. Allow them in the browser and reload.'; $('#joinBtn').disabled = true; }
 })();
 
@@ -235,43 +283,85 @@ async function supa() {
   if (cfg.iceServers && cfg.iceServers.length) ICE = cfg.iceServers;
   return window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 }
-const send = (type, data = {}) => chan && chan.send({ type: 'broadcast', event: 'sig', payload: { type, from: me, role, name: $('#name').value || (isTeacher ? 'Teacher' : 'Pupil'), ...data } });
+// Every message after "let in" is addressed to the one admitted person (to:), and anything from anyone else is dropped.
+const send = (type, data = {}) => chan && chan.send({ type: 'broadcast', event: 'sig', payload: { type, from: me, role, name: myName, ...data } });
+const toPeer = (type, data = {}) => peerId && send(type, { to: peerId, ...data });
+const waitMsg = t => { $('#waitMsg').textContent = t; $('#waitMsg').classList.remove('hidden'); };
+const otherName = () => isTeacher ? auth.pupil : auth.teacher;
 
 $('#joinBtn').onclick = async () => {
-  localStorage.setItem('stuckato.lesson.name', $('#name').value);
+  if (!auth) return;
   $('#joinBtn').disabled = true; $('#joinBtn').textContent = 'Connecting…';
-  const sb = await supa();
-  chan = sb.channel('lesson-' + room, { config: { broadcast: { self: false } } });
-  chan.on('broadcast', { event: 'sig' }, ({ payload }) => onSignal(payload));
+  sb = sb || await supa();
+  chan = sb.channel(auth.channel, { config: { broadcast: { self: false } } });
+  chan.on('broadcast', { event: 'sig' }, ({ payload }) => onSignal(payload).catch(e => console.warn(e)));
   chan.subscribe(status => {
     if (status === 'SUBSCRIBED') {
       $('#join').classList.add('hidden'); $('#call').classList.remove('hidden');
-      $('#self').srcObject = local; paintMode(); if (isTeacher) renderBrief();
-      send('hello');
+      $('#self').srcObject = local; paintMode(); paintPrivacy(); if (isTeacher) renderBrief();
+      if (isTeacher) { waitMsg(`Waiting for ${auth.pupil} to join…`); send('here'); }
+      else { waitMsg(`Waiting for ${auth.teacher} to let you in…`); startKnocking(); }
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
       $('#joinErr').textContent = 'Could not reach the lesson server (' + status + ').'; $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join the lesson';
     }
   });
 };
 
+// ---------- waiting room ----------
+function startKnocking() { clearInterval(knockTimer); send('knock'); knockTimer = setInterval(() => send('knock'), 3000); }
+function stopKnocking() { clearInterval(knockTimer); knockTimer = null; }
+function showKnock(from, name) {
+  knocker = from;
+  $('#knockText').textContent = `${name || auth.pupil} wants to join.`;
+  $('#knock').classList.remove('hidden');
+}
+function hideKnock() { knocker = null; $('#knock').classList.add('hidden'); }
+$('#letIn').onclick = () => { if (!knocker) return; peerId = knocker; hideKnock(); toPeer('admit'); waitMsg(`Connecting to ${auth.pupil}…`); };
+$('#notNow').onclick = () => { if (knocker) send('refuse', { to: knocker }); hideKnock(); };
+function setLocked(v) { locked = v; $('#lockBtn').textContent = v ? 'Locked' : 'Lock lesson'; $('#lockBtn').classList.toggle('on', v); paintPrivacy(); }
+$('#lockBtn').onclick = () => setLocked(!locked);
+function paintPrivacy() {
+  if (!auth) return;
+  $('#privCall').textContent = (pc && pc.connectionState === 'connected')
+    ? `Only you and ${otherName()} are in this lesson. Nothing is recorded.${isTeacher && locked ? ' The lesson is locked.' : ''}`
+    : `Only ${auth.pupil} and ${auth.teacher} can join this lesson. Nothing is recorded.`;
+}
+
 async function onSignal(m) {
-  if (m.from === me || m.role === role) return; // one teacher, one pupil
-  peerName = m.name;
+  if (!m || m.from === me || (m.to && m.to !== me)) return;
+  if (isTeacher) {
+    if (m.role !== 'pupil') return;
+    if (m.type === 'knock') {
+      if (m.from === peerId || m.from === knocker) return;               // repeat knock from the same person
+      if (peerId || locked) { send('refuse', { to: m.from }); return; }   // someone is already in, or the lesson is locked
+      showKnock(m.from, m.name); return;
+    }
+    if (m.from !== peerId) return;                                         // not let in: ignored
+  } else {
+    if (m.role !== 'teacher') return;
+    if (m.type === 'here') { if (!peerId) startKnocking(); return; }
+    if (m.type === 'admit') { if (peerId && peerId !== m.from) return; peerId = m.from; peerName = m.name; stopKnocking(); waitMsg(`Connecting to ${auth.teacher}…`); toPeer('hello'); return; }
+    if (m.type === 'refuse') { if (!peerId) { stopKnocking(); waitMsg(`${auth.teacher} isn't letting anyone in right now. Ask them, then reload this page.`); } return; }
+    if (m.from !== peerId) return;
+  }
+  peerName = m.name || peerName;
   if (m.type === 'hello') {
+    if (!isTeacher) return;
     newPeer();
-    if (!m.ack) send('hello', { ack: true });
-    if (isTeacher) { const offer = await pc.createOffer(); await pc.setLocalDescription(tune(offer)); send('sdp', { sdp: pc.localDescription }); }
+    const offer = await pc.createOffer(); await pc.setLocalDescription(tune(offer)); toPeer('sdp', { sdp: pc.localDescription });
   } else if (m.type === 'sdp') {
     if (!pc) newPeer();
     await pc.setRemoteDescription(m.sdp);
     for (const c of queuedIce.splice(0)) await pc.addIceCandidate(c).catch(() => {});
-    if (m.sdp.type === 'offer') { const ans = await pc.createAnswer(); await pc.setLocalDescription(tune(ans)); send('sdp', { sdp: pc.localDescription }); }
+    if (m.sdp.type === 'offer') { const ans = await pc.createAnswer(); await pc.setLocalDescription(tune(ans)); toPeer('sdp', { sdp: pc.localDescription }); }
   } else if (m.type === 'ice') {
     if (pc && pc.remoteDescription) pc.addIceCandidate(m.c).catch(() => {}); else queuedIce.push(m.c);
   } else if (m.type === 'lead') {
     leading = m.on ? 'them' : null; paintLead();
   } else if (m.type === 'bye') {
-    closePeer(); $('#waitMsg').textContent = `${peerName || 'The other person'} left the lesson.`; $('#waitMsg').classList.remove('hidden');
+    closePeer(); peerId = null; leading = null; paintLead(); paintPrivacy();
+    waitMsg(`${otherName()} left the lesson.${isTeacher ? (locked ? ' Unlock the lesson to let them back in.' : ' You\'ll be asked to let them in if they come back.') : ''}`);
+    if (!isTeacher) startKnocking();
   }
 }
 
@@ -289,11 +379,11 @@ function newPeer() {
   closePeer();
   pc = new RTCPeerConnection({ iceServers: ICE });
   for (const t of local.getTracks()) { const s = pc.addTrack(t, local); if (t.kind === 'audio') audioSender = s; }
-  pc.onicecandidate = e => e.candidate && send('ice', { c: e.candidate });
+  pc.onicecandidate = e => e.candidate && toPeer('ice', { c: e.candidate });
   pc.ontrack = e => { $('#remote').srcObject = e.streams[0]; $('#waitMsg').classList.add('hidden'); };
   pc.onconnectionstatechange = () => {
     const st = pc && pc.connectionState;
-    if (st === 'connected') { startStats(); }
+    if (st === 'connected') { startStats(); if (isTeacher) setLocked(true); paintPrivacy(); }  // locks itself once the lesson starts
     if (st === 'failed') { $('#waitMsg').textContent = 'Could not connect directly. Some school or office networks block this; try on home wifi or 4G.'; $('#waitMsg').classList.remove('hidden'); }
   };
 }
@@ -302,9 +392,9 @@ function closePeer() { if (pc) { pc.close(); pc = null; } clearInterval(statsTim
 // ---------- controls ----------
 $('#micBtn').onclick = () => { const t = local.getAudioTracks()[0]; t.enabled = !t.enabled; $('#micBtn').textContent = t.enabled ? 'Mute' : 'Unmute'; $('#micBtn').classList.toggle('on', !t.enabled); };
 $('#camBtn').onclick = () => { const t = local.getVideoTracks()[0]; t.enabled = !t.enabled; $('#camBtn').textContent = t.enabled ? 'Camera off' : 'Camera on'; $('#camBtn').classList.toggle('on', !t.enabled); };
-$('#leadBtn').onclick = () => { leading = leading === 'me' ? null : 'me'; send('lead', { on: leading === 'me' }); paintLead(); };
-$('#endBtn').onclick = () => { send('bye'); closePeer(); local.getTracks().forEach(t => t.stop()); showSummary(); };
-window.addEventListener('beforeunload', () => send('bye'));
+$('#leadBtn').onclick = () => { if (!peerId) return; leading = leading === 'me' ? null : 'me'; toPeer('lead', { on: leading === 'me' }); paintLead(); };
+$('#endBtn').onclick = () => { toPeer('bye'); stopKnocking(); closePeer(); local.getTracks().forEach(t => t.stop()); if (chan) chan.unsubscribe(); showSummary(); };
+window.addEventListener('beforeunload', () => toPeer('bye'));
 
 // Play-along: the leader plays; the follower plays along to what they hear. The leader stops hearing the follower,
 // because the follower's sound would reach them late and pull them off the beat.

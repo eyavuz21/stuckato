@@ -658,9 +658,8 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
   // OFF for the pilot and the diary group's app month (to 7 March 2027) so both groups try the same app. ?lesson=1 shows it.
   const LESSON_ON=(()=>{ try{ return new URLSearchParams(location.search).get('lesson')==='1'; }catch(e){ return false; } })();
   const LESSON_KEY=(k,room)=>`stuckato.lesson.${k}.${room}`; const LESSON_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'/lesson.html':'/lesson';
-  function lessonRoomFor(d){ if(!d.lessonRoom){ d.lessonRoom=(uid()+uid()).slice(0,10).toUpperCase(); saveCurrent(); } return d.lessonRoom; }
   function lessonCallCardHTML(w, tn){ const d=doc(); if(!LESSON_ON||!d.lessonRoom||!w||!w.nextLesson) return ''; const t=today(); if(t!==w.nextLesson&&t!==addDays(w.nextLesson,-1)) return '';
-    return `<div class="card" style="border-color:var(--ink)"><div class="label">Lesson online${t===w.nextLesson?' today':' tomorrow'}?</div><p style="margin:0 0 10px">If ${h(tn)} teaches you online this week, join from here instead of Zoom. Wear headphones.</p><a class="btn block" href="${LESSON_URL}?room=${encodeURIComponent(d.lessonRoom)}" target="_blank" rel="noopener">Join the lesson</a></div>`; }
+    return `<div class="card" style="border-color:var(--ink)"><div class="label">Lesson online${t===w.nextLesson?' today':' tomorrow'}?</div><p style="margin:0 0 10px">If ${h(tn)} teaches you online this week, join from here instead of Zoom. Wear headphones.</p><a class="btn block" href="${LESSON_URL}" target="_blank" rel="noopener">Join the lesson</a><p class="muted" style="margin:8px 0 0;font-size:14px">🔒 Only you and ${h(tn)} can join, from your own Stuckato account. Nothing is recorded.</p></div>`; }
   function lessonBrief(d){ const p=d.profile||{}, w=d.weeks.length?d.weeks[d.weeks.length-1]:null; if(!w) return {name:p.name||'Pupil', instrument:p.instrument||'', level:p.level||'', empty:true};
     const done=(w.done||[]).slice().sort((a,b)=>a.i-b.i); const byI=new Map(done.map(x=>[x.i,x]));
     return { name:p.name||'Pupil', instrument:p.instrument||'', level:p.level||'', lastLesson:w.lessonDate||(w.createdAt||'').slice(0,10), nextLesson:w.nextLesson||'',
@@ -671,8 +670,20 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
       tricky:trickyItems(w).slice(0,3), checklist:(w.checklist||[]).slice(0,8), pulse:w.pulse||null,
       recording:w.recording?{sent:true, heard:!!w.recording.heard}:null };
   }
-  function startLessonCall(d){ const room=lessonRoomFor(d); try{ localStorage.setItem(LESSON_KEY('brief',room), JSON.stringify({at:new Date().toISOString(), brief:lessonBrief(d)})); }catch(e){}
-    window.open(`${LESSON_URL}?room=${encodeURIComponent(room)}&t=1`, '_blank', 'noopener'); }
+  // A fresh, signed code for every lesson, made by the server for this pupil only (expires after 8 hours). It is saved to the
+  // pupil's record so their app can find today's lesson; the link alone never lets anyone in (see api/lesson.js).
+  async function startLessonCall(d){
+    if(mode!=='cloud'){ alert('Online lessons need you to be signed in to your Stuckato account.'); return; }
+    const pupil=(students.find(s=>s.data===d)||current||{}).user_id;
+    const win=window.open('about:blank','_blank'); // opened now, before the wait, so the browser doesn't block it
+    try{
+      const r=await fetch('/api/lesson',{method:'POST',headers:Object.assign({'content-type':'application/json'},await authHeaders()),body:JSON.stringify({action:'create',pupil})});
+      const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Could not start the lesson.');
+      d.lessonRoom=j.room; d.lessonRoomExp=j.exp; await saveCurrent();
+      try{ localStorage.setItem(LESSON_KEY('brief',j.room), JSON.stringify({at:new Date().toISOString(), brief:lessonBrief(d)})); }catch(e){}
+      const url=`${LESSON_URL}?room=${encodeURIComponent(j.room)}`; if(win&&!win.closed){ win.opener=null; win.location.href=url; } else location.href=url;
+    }catch(e){ if(win) win.close(); alert(e.message); }
+  }
   function lessonResult(d){ if(!d.lessonRoom) return null; try{ const r=JSON.parse(localStorage.getItem(LESSON_KEY('result',d.lessonRoom))||'null'); if(r&&Date.now()-new Date(r.at).getTime()<36*3600e3) return r; }catch(e){} return null; }
   function workTally(w){ const t={}; for(const d of (w.done||[])) for(const it of (d.worked||[])) t[it]=(t[it]||0)+1; return Object.entries(t).sort((a,b)=>b[1]-a[1]); }
   function tokensView(){ const t=doc().tokens||{earned:0,redeemed:0}; const avail=Math.max(0,(t.earned||0)-(t.redeemed||0)); return {avail, toNext: Math.max(0, 6-(avail%6||0))}; }
@@ -2336,7 +2347,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
       <button class="btn sm quiet" id="backT">← Pupils</button>
       <div class="eyebrow" style="margin-top:10px">Pupil</div><h2 class="big">${h(p.name||'Pupil')}</h2>
       ${(flags.filter(f=>!f.resolved).length||(w&&stillDiffersLine(w)))?`<div class="box" style="border-color:var(--danger)"><h3 style="color:var(--danger)">Flagged for the next lesson</h3>${flags.filter(f=>!f.resolved).map(f=>`<div class="flag"><span>${h(f.text)} <span class="note" style="margin:0">· ${h(fmt(f.at.slice(0,10)))}</span></span><button class="btn sm quiet" data-res="${f.id}">Done</button></div>`).join('')}${w&&stillDiffersLine(w)?`<div class="flag"><span>${h(stillDiffersLine(w))}</span></div>`:''}</div>`:''}
-      ${LESSON_ON?'':'<!--'}<div class="card"><div class="label">Online lesson</div><p style="margin:0 0 10px">Video lesson inside Stuckato, with ${h(p.name||'their')}${p.name?"'s":''} week beside the video. ${h(p.name||'They')} join${p.name?'s':''} from their Today screen on lesson day. Nothing is recorded.</p><button class="btn block" id="lessonCall">Start online lesson</button></div>${LESSON_ON?'':'-->'}
+      ${LESSON_ON?'':'<!--'}<div class="card"><div class="label">Online lesson</div><p style="margin:0 0 10px">Video lesson inside Stuckato, with ${h(p.name||'their')}${p.name?"'s":''} week beside the video. ${h(p.name||'They')} join${p.name?'s':''} from their Today screen on lesson day, and you let them in. Only the two of you can join: each lesson gets a new private code, and nothing is recorded.</p><button class="btn block" id="lessonCall">Start online lesson</button></div>${LESSON_ON?'':'-->'}
       ${w?`<div class="card"><div class="label">This week</div>${staveWeek(w)}<div class="note" style="margin:0">${w.promise?`promised ${h(w.promise)} days · `:''}${(d.milestones||[]).length?`${h(Math.max(...d.milestones))} sessions all told · `:''}${doneCount(w)} of ${w.sessions.length} days done · felt: ${(w.done||[]).map(x=>x.feel).filter(Boolean).join(', ')||'nothing logged yet'} · next lesson ${h(fmt(w.nextLesson))}</div>
         ${workTally(w).length?`<div class="label" style="margin-top:12px">Worked on most this week</div><ul class="ticks" style="margin-top:4px">${workTally(w).map(([it,c])=>`<li style="cursor:default"><span style="flex:1">${h(it)}</span><span class="pill on">${c} ${c===1?'day':'days'}</span></li>`).join('')}</ul>`:'<div class="note">What the pupil ticks after each session appears here, most-worked first, so you can plan the lesson.</div>'}
         ${toolsHTML(w)}<div class="label" style="margin-top:12px">What they wrote, day by day</div>
