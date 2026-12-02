@@ -652,6 +652,26 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
       <ul class="path">${rows}</ul><div class="note">Stages set by ${h(tn)}.</div></div>`;
   }
   const workList=w=>{ const items=[...(w.work||[]), ...(w.checklist||[])]; return [...new Set(items.map(x=>String(x).trim()).filter(Boolean))].slice(0,10); };
+  // ---- Online lesson (v0.16, 2 Dec 2026). The call itself is lesson.html: peer-to-peer video, nothing recorded or stored.
+  // The teacher's device builds a brief from the pupil's week and hands it to lesson.html through localStorage; at the
+  // end lesson.html leaves what was ticked, which pre-fills the after-lesson note on the same device.
+  const LESSON_KEY=(k,room)=>`stuckato.lesson.${k}.${room}`; const LESSON_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'/lesson.html':'/lesson';
+  function lessonRoomFor(d){ if(!d.lessonRoom){ d.lessonRoom=(uid()+uid()).slice(0,10).toUpperCase(); saveCurrent(); } return d.lessonRoom; }
+  function lessonCallCardHTML(w, tn){ const d=doc(); if(!d.lessonRoom||!w||!w.nextLesson) return ''; const t=today(); if(t!==w.nextLesson&&t!==addDays(w.nextLesson,-1)) return '';
+    return `<div class="card" style="border-color:var(--ink)"><div class="label">Lesson online${t===w.nextLesson?' today':' tomorrow'}?</div><p style="margin:0 0 10px">If ${h(tn)} teaches you online this week, join from here instead of Zoom. Wear headphones.</p><a class="btn block" href="${LESSON_URL}?room=${encodeURIComponent(d.lessonRoom)}" target="_blank" rel="noopener">Join the lesson</a></div>`; }
+  function lessonBrief(d){ const p=d.profile||{}, w=d.weeks.length?d.weeks[d.weeks.length-1]:null; if(!w) return {name:p.name||'Pupil', instrument:p.instrument||'', level:p.level||'', empty:true};
+    const done=(w.done||[]).slice().sort((a,b)=>a.i-b.i); const byI=new Map(done.map(x=>[x.i,x]));
+    return { name:p.name||'Pupil', instrument:p.instrument||'', level:p.level||'', lastLesson:w.lessonDate||(w.createdAt||'').slice(0,10), nextLesson:w.nextLesson||'',
+      days:w.sessions.map((s,i)=>{ const x=byI.get(i); return {label:String(i+1), title:s.title||'', state:x?(x.short?'short':'done'):''}; }),
+      doneCount:done.length, total:w.sessions.length, minutes:done.reduce((a,x)=>a+(+x.minutes||0),0),
+      short:done.filter(x=>x.short).map(x=>({day:x.i+1, reason:x.reason||''})),
+      words:done.filter(x=>x.note).slice(-2).map(x=>x.note), worked:workTally(w).slice(0,3).map(([it,c])=>({it,c})),
+      tricky:trickyItems(w).slice(0,3), checklist:(w.checklist||[]).slice(0,8), pulse:w.pulse||null,
+      recording:w.recording?{sent:true, heard:!!w.recording.heard}:null };
+  }
+  function startLessonCall(d){ const room=lessonRoomFor(d); try{ localStorage.setItem(LESSON_KEY('brief',room), JSON.stringify({at:new Date().toISOString(), brief:lessonBrief(d)})); }catch(e){}
+    window.open(`${LESSON_URL}?room=${encodeURIComponent(room)}&t=1`, '_blank', 'noopener'); }
+  function lessonResult(d){ if(!d.lessonRoom) return null; try{ const r=JSON.parse(localStorage.getItem(LESSON_KEY('result',d.lessonRoom))||'null'); if(r&&Date.now()-new Date(r.at).getTime()<36*3600e3) return r; }catch(e){} return null; }
   function workTally(w){ const t={}; for(const d of (w.done||[])) for(const it of (d.worked||[])) t[it]=(t[it]||0)+1; return Object.entries(t).sort((a,b)=>b[1]-a[1]); }
   function tokensView(){ const t=doc().tokens||{earned:0,redeemed:0}; const avail=Math.max(0,(t.earned||0)-(t.redeemed||0)); return {avail, toNext: Math.max(0, 6-(avail%6||0))}; }
 
@@ -695,7 +715,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
     v.innerHTML=`
       ${G_ON?'':`<div class="chips"><span class="chip">${h(fmt(today()))}</span><span class="chip">Day <b>${Math.min(n+1,w.sessions.length)} of ${w.sessions.length}</b></span><span class="chip">${h(mins)} min <b>set by ${h(tn)}</b></span>${+p.selfMinutes>mins?`<span class="chip">you aim for <b>${h(p.selfMinutes)} min</b></span>`:''}${p.goalDate?`<span class="chip">${h(p.goalLabel||'Goal')} <b>${weeksBetween(today(),p.goalDate)} weeks</b>${goalLight()?' · '+lightHTML():''}</span>`:''}${w.group?`<span class="chip">${h(w.group.name||'Group')} week${p.part?' · '+h(p.part):''}</span>`:''}</div>`}
       ${pendCard}${gamesOn()?gameHomeHTML(w,i,s,todayCard):todayCard}${pulseCard}${s?'':recCard}${s?recCard:''}
-      ${backingCardHTML(w)}${passagePupilHTML(w, tn)}${breakCard}${habitsHTML(w)}<div id="socialBox"></div>${G_ON?'':lessonBox+skillsHTML()}
+      ${lessonCallCardHTML(w, tn)}${backingCardHTML(w)}${passagePupilHTML(w, tn)}${breakCard}${habitsHTML(w)}<div id="socialBox"></div>${G_ON?'':lessonBox+skillsHTML()}
       <details class="more" id="trailMore"${trailMoreOpen?' open':''}><summary><span class="more-ic" aria-hidden="true">♫</span><span class="more-txt"><b>Your week at a glance</b><span class="more-stats"><span>Day ${Math.min(n+1,w.sessions.length)}/${w.sessions.length}</span><span class="more-win">${Math.min(6,tk.avail%6||(tk.avail>=6?6:0))}/6 tokens</span>${p.goalDate?`<span>${weeksBetween(today(),p.goalDate)} wks to ${h(p.goalLabel||'goal')}</span>`:''}</span></span><span class="more-chev">›</span></summary>
       ${G_ON?lessonBox+skillsHTML():''}<div class="card"><div class="label">${w.sessions.length} days, then ${h(tn)}</div>
         ${s?journeyMap(w, flags, 'top'):''}${s?journeyMap(w, flags, 'bottom'):journeyMap(w, flags, 'all')}
@@ -2314,6 +2334,7 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
       <button class="btn sm quiet" id="backT">← Pupils</button>
       <div class="eyebrow" style="margin-top:10px">Pupil</div><h2 class="big">${h(p.name||'Pupil')}</h2>
       ${(flags.filter(f=>!f.resolved).length||(w&&stillDiffersLine(w)))?`<div class="box" style="border-color:var(--danger)"><h3 style="color:var(--danger)">Flagged for the next lesson</h3>${flags.filter(f=>!f.resolved).map(f=>`<div class="flag"><span>${h(f.text)} <span class="note" style="margin:0">· ${h(fmt(f.at.slice(0,10)))}</span></span><button class="btn sm quiet" data-res="${f.id}">Done</button></div>`).join('')}${w&&stillDiffersLine(w)?`<div class="flag"><span>${h(stillDiffersLine(w))}</span></div>`:''}</div>`:''}
+      <div class="card"><div class="label">Online lesson</div><p style="margin:0 0 10px">Video lesson inside Stuckato, with ${h(p.name||'their')}${p.name?"'s":''} week beside the video. ${h(p.name||'They')} join${p.name?'s':''} from their Today screen on lesson day. Nothing is recorded.</p><button class="btn block" id="lessonCall">Start online lesson</button></div>
       ${w?`<div class="card"><div class="label">This week</div>${staveWeek(w)}<div class="note" style="margin:0">${w.promise?`promised ${h(w.promise)} days · `:''}${(d.milestones||[]).length?`${h(Math.max(...d.milestones))} sessions all told · `:''}${doneCount(w)} of ${w.sessions.length} days done · felt: ${(w.done||[]).map(x=>x.feel).filter(Boolean).join(', ')||'nothing logged yet'} · next lesson ${h(fmt(w.nextLesson))}</div>
         ${workTally(w).length?`<div class="label" style="margin-top:12px">Worked on most this week</div><ul class="ticks" style="margin-top:4px">${workTally(w).map(([it,c])=>`<li style="cursor:default"><span style="flex:1">${h(it)}</span><span class="pill on">${c} ${c===1?'day':'days'}</span></li>`).join('')}</ul>`:'<div class="note">What the pupil ticks after each session appears here, most-worked first, so you can plan the lesson.</div>'}
         ${toolsHTML(w)}<div class="label" style="margin-top:12px">What they wrote, day by day</div>
@@ -2382,6 +2403,8 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
         <div class="note">Thirty seconds here becomes ${h(p.sessionsPerWeek||7)} daily sessions, a work list the pupil ticks off each day, and a checklist for the lesson. You review before it goes to them.</div></div>
       <div id="previewBox"></div>`;
     $('#backT').onclick=()=>renderTeacher();
+    $('#lessonCall').onclick=()=>startLessonCall(d);
+    prefillFromLesson(d);
     $('#pLevel').onchange=()=>{ $('#pMin').value=levelMinutes($('#pLevel').value); };
     $('#xAdd').onclick=()=>{ const t=$('#xText').value.trim(); if(!t) return; d.extras=d.extras||[]; d.extras.push({id:uid(), text:t, at:new Date().toISOString(), done:false, by:me?.name||''}); saveCurrent(); renderTStudent(); toast('Added to their week.'); };
     $$('[data-xrm]').forEach(b=>b.onclick=()=>{ d.extras=(d.extras||[]).filter(x=>x.id!==b.dataset.xrm); saveCurrent(); renderTStudent(); });
@@ -2401,12 +2424,17 @@ details.more{margin-top:14px} details.more>summary{cursor:pointer;list-style:non
     renderTeacherAud(); renderTeacherBacking(); renderTeacherFree(); renderTeacherGames(); renderTeacherVoice(); renderLibrary();
     if(preview) renderPreview();
   }
+  function prefillFromLesson(d){ const r=lessonResult(d); if(!r||!$('#nWorked')) return; const f=(id,v)=>{ const el=$(id); if(el&&!el.value&&v) el.value=v; };
+    f('#nWorked', [...(r.done||[]).map(x=>x+' (sorted)'), ...(r.notes?[r.notes]:[])].join('. ')); f('#nNextL', (r.keep||[]).join('\n')); if($('#nAtt')) $('#nAtt').value='attended';
+    const el=$('#nWorked'); if(el&&el.parentNode&&!$('#fromCall')){ const n=document.createElement('div'); n.id='fromCall'; n.className='note'; n.textContent='Filled in from the online lesson. Check it, then write the week.'; el.parentNode.insertBefore(n, el); } }
+  // The call tab writes its result; fill the note here as soon as it lands, without the teacher reloading.
+  window.addEventListener('storage', e=>{ if(e.key&&e.key.startsWith('stuckato.lesson.result.')&&current&&current.data&&current.data.lessonRoom&&e.key.endsWith(current.data.lessonRoom)&&$('#nWorked')) prefillFromLesson(current.data); });
   async function generateWeek(){
     const d=current.data; const p=d.profile; const st=$('#genStatus'); const btn=$('#gen');
     const note={date:$('#nDate').value||today(), nextLesson:$('#nNext').value||addDays(today(),7), workedOn:$('#nWorked').value.trim(), forNext:$('#nNextL').value.split('\n').map(x=>x.trim()).filter(Boolean), line:$('#nLine').value.trim(), tricky:($('#nTricky')?$('#nTricky').value:'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,6)};
     if(!note.workedOn&&!note.forNext.length){ st.textContent='Add what you worked on, or what to prepare.'; return; }
     const prev=d.weeks.length?d.weeks[d.weeks.length-1]:null; if(prev&&$('#nAtt')){ const att=$('#nAtt').value; if(att==='attended'&&(!scaleVal('nPrep')||!scaleVal('nProg'))){ st.textContent='Rate prepared and progress for today\'s lesson first (1 to 5).'; return; } prev.outcome={attendance:att, prepared:scaleVal('nPrep'), progress:scaleVal('nProg'), at:new Date().toISOString()}; saveCurrent(); }
-    btn.disabled=true; st.textContent='Writing the week…';
+    btn.disabled=true; st.textContent='Writing the week…'; if(d.lessonRoom){ try{ localStorage.removeItem(LESSON_KEY('result',d.lessonRoom)); }catch(e){} }
     const weeksToGoal=p.goalDate?weeksBetween(today(),p.goalDate):null;
     try{
       let out;
