@@ -8,5 +8,10 @@ export default function handler(req, res) {
     voice: Boolean(process.env.ELEVENLABS_API_KEY),
     vapidPublicKey: process.env.VAPID_PUBLIC_KEY || null,
     email: Boolean(process.env.RESEND_API_KEY),
+    // Online lessons: optional TURN relay for networks that block direct video (TURN_URLS comma-separated).
+    // TURN credentials are meant to be handed to browsers; use a provider's time-limited ones in production.
+    iceServers: process.env.TURN_URLS
+      ? [{ urls: ["stun:stun.l.google.com:19302"] }, { urls: process.env.TURN_URLS.split(",").map((u) => u.trim()), username: process.env.TURN_USERNAME || undefined, credential: process.env.TURN_CREDENTIAL || undefined }]
+      : null,
   });
 }

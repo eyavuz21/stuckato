@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stuckato lesson</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Outfit:wght@400;500;600;700;800&display=swap">
+<style>
+/* Lesson call MVP (2 Dec 2026). Standalone page: does not touch index.html or the pilot.
+   Video is peer-to-peer WebRTC; Supabase Realtime (broadcast only, nothing stored) passes the handshake. */
+:root{ --paper:#F7F7F5; --card:#FFFFFF; --ink:#0A0A0A; --muted:#5A5A5A; --line:#E2E2DE; --soft:#EFEFEC; --ok:#1F5C3A; --warn:#7A5512; --bad:#9B2C2C;
+  --display:"Bricolage Grotesque","Outfit",system-ui,sans-serif; color-scheme:light }
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--paper); color:var(--ink); font-family:"Outfit",system-ui,sans-serif; font-size:16px; line-height:1.45; font-weight:500; min-height:100vh}
+h1,h2,h3{font-family:var(--display); font-weight:800; letter-spacing:-.015em; margin:0}
+button{font:inherit; cursor:pointer; border:1px solid var(--ink); background:var(--card); color:var(--ink); border-radius:999px; padding:9px 16px; font-weight:700}
+button.solid{background:var(--ink); color:#fff}
+button.on{background:var(--ink); color:#fff}
+button:disabled{opacity:.4; cursor:default}
+input,textarea,select{font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; width:100%}
+.label{font-size:12px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin:0 0 6px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px}
+.note{color:var(--muted); font-size:14px}
+.wrap{max-width:1200px; margin:0 auto; padding:16px}
+header{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px}
+header .tag{font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; border:1px solid var(--ink); border-radius:999px; padding:3px 10px}
+.hidden{display:none !important}
+
+/* Join */
+#join{max-width:560px; margin:0 auto}
+#join .card{margin-bottom:12px}
+.preview{position:relative; aspect-ratio:4/3; background:#111; border-radius:14px; overflow:hidden}
+.preview video{width:100%; height:100%; object-fit:cover; transform:scaleX(-1)}
+.meter{height:8px; background:var(--soft); border-radius:6px; overflow:hidden; margin-top:8px}
+.meter i{display:block; height:100%; width:0; background:var(--ink); transition:width .08s}
+.row{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.seg{display:flex; border:1px solid var(--ink); border-radius:999px; overflow:hidden}
+.seg button{border:0; border-radius:0; padding:8px 14px}
+.copy{display:flex; gap:8px} .copy input{font-size:14px}
+
+/* Call */
+#call{display:grid; grid-template-columns:1fr 360px; gap:14px}
+#call.pupil{grid-template-columns:1fr}
+.stage{position:relative; background:#111; border-radius:18px; overflow:hidden; aspect-ratio:16/10}
+.stage video#remote{width:100%; height:100%; object-fit:contain; background:#111}
+.stage video#self{position:absolute; right:12px; bottom:12px; width:24%; aspect-ratio:4/3; object-fit:cover; border-radius:10px; border:2px solid #fff; transform:scaleX(-1); background:#222}
+.stage .wait{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; text-align:center; padding:20px}
+.banner{position:absolute; left:12px; right:12px; top:12px; background:#fff; color:var(--ink); border-radius:12px; padding:10px 14px; font-weight:700; box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.controls{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center}
+.controls .spacer{flex:1}
+.lat{margin-top:10px; display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center}
+.lat .big{font-family:var(--display); font-weight:800; font-size:30px; min-width:110px}
+.scale{position:relative; height:10px; border-radius:6px; background:linear-gradient(90deg,var(--ok) 0 12%, var(--warn) 12% 25%, var(--bad) 25% 100%)}
+.scale i{position:absolute; top:-4px; width:4px; height:18px; background:var(--ink); border-radius:2px; left:0; transition:left .4s}
+.scale-l{display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:3px}
+
+/* Brief */
+aside .card{margin-bottom:12px}
+.days{display:flex; gap:6px; margin:6px 0}
+.days span{flex:1; text-align:center; font-size:12px; font-weight:700}
+.days b{display:block; height:28px; border-radius:8px; background:var(--soft); margin-bottom:3px}
+.days b.y{background:var(--ink)} .days b.s{background:repeating-linear-gradient(45deg,var(--ink) 0 4px,var(--soft) 4px 8px)}
+ul.start{margin:0; padding-left:18px} ul.start li{margin-bottom:6px}
+.quote{border-left:3px solid var(--ink); padding:2px 0 2px 10px; font-style:italic}
+.todo{display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line)}
+.todo:last-child{border-bottom:0}
+.todo .t{flex:1}
+.todo .seg button{padding:4px 10px; font-size:13px}
+#summary pre{white-space:pre-wrap; font:inherit; margin:0}
+@media (max-width:860px){ #call{grid-template-columns:1fr} .stage{aspect-ratio:3/4} .stage video#self{width:32%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 style="font-size:24px">Stuckato · lesson</h1>
+    <span class="tag">Beta</span>
+  </header>
+
+  <!-- 1. JOIN -->
+  <section id="join">
+    <div class="card" id="roomCard">
+      <div class="label" id="whoLabel">You are the teacher</div>
+      <h2 id="joinTitle" style="font-size:22px;margin-bottom:8px">Start a lesson</h2>
+      <div id="teacherLink" class="hidden">
+        <p class="note" style="margin:0 0 6px">Send this to your pupil. To try it on your own, open it in another tab or on your phone.</p>
+        <div class="copy"><input id="pupilUrl" readonly><button id="copyBtn">Copy</button></div>
+      </div>
+      <div id="nameRow" style="margin-top:12px"><div class="label">Your name</div><input id="name" placeholder="e.g. Melisande"></div>
+    </div>
+
+    <div class="card">
+      <div class="preview"><video id="preview" autoplay playsinline muted></video></div>
+      <div class="meter"><i id="lvl"></i></div>
+      <p class="note" style="margin:6px 0 0">Play a note: the bar should move.</p>
+    </div>
+
+    <div class="card">
+      <div class="label">Sound</div>
+      <div class="seg" id="modeSeg"><button data-m="music" class="on">Music</button><button data-m="speech">Speech</button></div>
+      <p class="note" id="modeNote" style="margin:8px 0 0"></p>
+    </div>
+
+    <button class="solid" id="joinBtn" style="width:100%;padding:14px;font-size:18px">Join the lesson</button>
+    <p class="note" id="joinErr" style="color:var(--bad)"></p>
+  </section>
+
+  <!-- 2. CALL -->
+  <section id="call" class="hidden">
+    <div>
+      <div class="stage">
+        <video id="remote" autoplay playsinline></video>
+        <div class="wait" id="waitMsg">Waiting for the other person to join…</div>
+        <video id="self" autoplay playsinline muted></video>
+        <div class="banner hidden" id="leadBanner"></div>
+      </div>
+      <div class="controls">
+        <button id="micBtn">Mute</button>
+        <button id="camBtn">Camera off</button>
+        <div class="seg" id="modeSeg2"><button data-m="music">Music</button><button data-m="speech">Speech</button></div>
+        <span class="spacer"></span>
+        <button id="leadBtn">I'll play, you play along</button>
+        <button id="endBtn" class="solid">End</button>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="label">Delay between you (each way)</div>
+        <div class="lat"><div class="big" id="latMs">–</div>
+          <div><div class="scale"><i id="latMark"></i></div><div class="scale-l"><span>0</span><span>25 ms</span><span>50</span><span>100</span><span>200 ms</span></div></div></div>
+        <p class="note" id="latNote" style="margin:8px 0 0">Measuring once you are connected.</p>
+      </div>
+    </div>
+
+    <aside id="brief">
+      <div id="briefBody"></div>
+      <div class="card">
+        <div class="label">Notes for this lesson</div>
+        <textarea id="notes" rows="3" placeholder="Anything to remember for next week"></textarea>
+      </div>
+    </aside>
+  </section>
+
+  <!-- 3. SUMMARY -->
+  <section id="summary" class="hidden" style="max-width:640px;margin:0 auto">
+    <div class="card">
+      <div class="label">Lesson finished</div>
+      <h2 style="font-size:22px;margin-bottom:10px">What would go into the note form</h2>
+      <pre id="sumText"></pre>
+      <p class="note" id="sumNote">Go back to the pupil's page in Stuckato: the after-lesson note is filled in from this, so you only check it and write the week. Nothing from the call itself is recorded.</p>
+      <button class="solid" onclick="location.reload()">Back</button>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+// ---------- setup ----------
+const $ = s => document.querySelector(s);
+const FALLBACK = { supabaseUrl: 'https://kmbpulalzwrwbxqtsqal.supabase.co', supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImttYnB1bGFsendyd2J4cXRzcWFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyMzQyNzQsImV4cCI6MjEwNDgxMDI3NH0.um_jHE0gqqa8HeWRYw9-u4UQXbUJ7EVLfx_2j_Cs444' }; // public anon key, same one the app ships to every browser
+const qs = new URLSearchParams(location.search);
+let room = (qs.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const isTeacher = !room || qs.get('t') === '1' || qs.get('amp;t') === '1'; // tolerate links pasted as &amp;
+if (!room) { room = Math.random().toString(36).slice(2, 8).toUpperCase(); history.replaceState(null, '', `?room=${room}&t=1`); }
+const role = isTeacher ? 'teacher' : 'pupil';
+const me = Math.random().toString(36).slice(2, 10);
+let ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]; // TURN relay added from /api/config when set
+let mode = 'music', local = null, pc = null, chan = null, peerName = '', queuedIce = [], leading = null, statsTimer = null, levelRaf = null;
+
+const MODE_NOTES = {
+  music: 'Sends your instrument as it is: no noise removal, no automatic volume, no echo cancelling. <b>Wear headphones</b>, or the other person hears themselves back.',
+  speech: 'Cleans up voices like a normal call. Fine for talking, but it cuts out sustained notes and squashes dynamics.'
+};
+const constraintsFor = m => ({
+  audio: m === 'music'
+    ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000 }
+    : { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
+});
+
+// ---------- join screen ----------
+$('#whoLabel').textContent = isTeacher ? 'You are the teacher' : 'You are the pupil';
+$('#joinTitle').textContent = isTeacher ? 'Start a lesson' : 'Join your lesson';
+if (isTeacher) { $('#teacherLink').classList.remove('hidden'); $('#pupilUrl').value = `${location.origin}${location.pathname}?room=${room}`; }
+else { $('#call').classList.add('pupil'); $('#brief').classList.add('hidden'); }
+$('#name').value = localStorage.getItem('stuckato.lesson.name') || '';
+$('#copyBtn').onclick = () => { navigator.clipboard.writeText($('#pupilUrl').value); $('#copyBtn').textContent = 'Copied'; };
+
+function paintMode() {
+  for (const seg of ['#modeSeg', '#modeSeg2']) for (const b of document.querySelectorAll(seg + ' button')) b.classList.toggle('on', b.dataset.m === mode);
+  $('#modeNote').innerHTML = MODE_NOTES[mode];
+}
+for (const seg of ['#modeSeg', '#modeSeg2']) document.querySelector(seg).addEventListener('click', e => { const m = e.target.dataset.m; if (m && m !== mode) setMode(m); });
+
+async function getMedia() {
+  const s = await navigator.mediaDevices.getUserMedia(constraintsFor(mode));
+  return s;
+}
+async function setMode(m) {
+  mode = m; paintMode();
+  if (!local) return;
+  try {
+    const fresh = await navigator.mediaDevices.getUserMedia({ audio: constraintsFor(m).audio });
+    const t = fresh.getAudioTracks()[0], old = local.getAudioTracks()[0];
+    t.enabled = old ? old.enabled : true;
+    if (old) { local.removeTrack(old); old.stop(); }
+    local.addTrack(t);
+    if (pc && audioSender) await audioSender.replaceTrack(t);
+    startMeter();
+  } catch (e) { console.warn(e); }
+}
+let audioSender = null;
+
+function startMeter() {
+  cancelAnimationFrame(levelRaf);
+  const ac = startMeter.ac || (startMeter.ac = new AudioContext());
+  const src = ac.createMediaStreamSource(new MediaStream(local.getAudioTracks()));
+  const an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  const tick = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const rms = Math.sqrt(s / buf.length);
+    $('#lvl').style.width = Math.min(100, rms * 400) + '%'; levelRaf = requestAnimationFrame(tick); };
+  tick();
+}
+
+(async () => {
+  paintMode();
+  try { local = await getMedia(); $('#preview').srcObject = local; startMeter(); }
+  catch (e) { $('#joinErr').textContent = 'Camera or microphone blocked. Allow them in the browser and reload.'; $('#joinBtn').disabled = true; }
+})();
+
+// ---------- signalling (Supabase Realtime broadcast; nothing is stored) ----------
+async function supa() {
+  let cfg = null; try { cfg = await (await fetch('/api/config')).json(); } catch (e) {}
+  if (!cfg || !cfg.supabaseUrl) cfg = FALLBACK;
+  if (cfg.iceServers && cfg.iceServers.length) ICE = cfg.iceServers;
+  return window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+}
+const send = (type, data = {}) => chan && chan.send({ type: 'broadcast', event: 'sig', payload: { type, from: me, role, name: $('#name').value || (isTeacher ? 'Teacher' : 'Pupil'), ...data } });
+
+$('#joinBtn').onclick = async () => {
+  localStorage.setItem('stuckato.lesson.name', $('#name').value);
+  $('#joinBtn').disabled = true; $('#joinBtn').textContent = 'Connecting…';
+  const sb = await supa();
+  chan = sb.channel('lesson-' + room, { config: { broadcast: { self: false } } });
+  chan.on('broadcast', { event: 'sig' }, ({ payload }) => onSignal(payload));
+  chan.subscribe(status => {
+    if (status === 'SUBSCRIBED') {
+      $('#join').classList.add('hidden'); $('#call').classList.remove('hidden');
+      $('#self').srcObject = local; paintMode(); if (isTeacher) renderBrief();
+      send('hello');
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      $('#joinErr').textContent = 'Could not reach the lesson server (' + status + ').'; $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Join the lesson';
+    }
+  });
+};
+
+async function onSignal(m) {
+  if (m.from === me || m.role === role) return; // one teacher, one pupil
+  peerName = m.name;
+  if (m.type === 'hello') {
+    newPeer();
+    if (!m.ack) send('hello', { ack: true });
+    if (isTeacher) { const offer = await pc.createOffer(); await pc.setLocalDescription(tune(offer)); send('sdp', { sdp: pc.localDescription }); }
+  } else if (m.type === 'sdp') {
+    if (!pc) newPeer();
+    await pc.setRemoteDescription(m.sdp);
+    for (const c of queuedIce.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+    if (m.sdp.type === 'offer') { const ans = await pc.createAnswer(); await pc.setLocalDescription(tune(ans)); send('sdp', { sdp: pc.localDescription }); }
+  } else if (m.type === 'ice') {
+    if (pc && pc.remoteDescription) pc.addIceCandidate(m.c).catch(() => {}); else queuedIce.push(m.c);
+  } else if (m.type === 'lead') {
+    leading = m.on ? 'them' : null; paintLead();
+  } else if (m.type === 'bye') {
+    closePeer(); $('#waitMsg').textContent = `${peerName || 'The other person'} left the lesson.`; $('#waitMsg').classList.remove('hidden');
+  }
+}
+
+// Opus at a music-friendly setting: stereo, 128 kbit/s, no silence suppression (DTX cuts quiet notes), FEC on.
+function tune(desc) {
+  const sdp = desc.sdp.replace(/a=fmtp:(\d+) (.*)/g, (line, pt, params) => {
+    if (!new RegExp(`a=rtpmap:${pt} opus/48000`, 'i').test(desc.sdp)) return line;
+    const keep = params.split(';').filter(p => !/^(stereo|sprop-stereo|maxaveragebitrate|usedtx|useinbandfec)=/.test(p));
+    return `a=fmtp:${pt} ${[...keep, 'stereo=1', 'sprop-stereo=1', 'maxaveragebitrate=128000', 'usedtx=0', 'useinbandfec=1'].join(';')}`;
+  });
+  return { type: desc.type, sdp };
+}
+
+function newPeer() {
+  closePeer();
+  pc = new RTCPeerConnection({ iceServers: ICE });
+  for (const t of local.getTracks()) { const s = pc.addTrack(t, local); if (t.kind === 'audio') audioSender = s; }
+  pc.onicecandidate = e => e.candidate && send('ice', { c: e.candidate });
+  pc.ontrack = e => { $('#remote').srcObject = e.streams[0]; $('#waitMsg').classList.add('hidden'); };
+  pc.onconnectionstatechange = () => {
+    const st = pc && pc.connectionState;
+    if (st === 'connected') { startStats(); }
+    if (st === 'failed') { $('#waitMsg').textContent = 'Could not connect directly. Some school or office networks block this; try on home wifi or 4G.'; $('#waitMsg').classList.remove('hidden'); }
+  };
+}
+function closePeer() { if (pc) { pc.close(); pc = null; } clearInterval(statsTimer); queuedIce = []; }
+
+// ---------- controls ----------
+$('#micBtn').onclick = () => { const t = local.getAudioTracks()[0]; t.enabled = !t.enabled; $('#micBtn').textContent = t.enabled ? 'Mute' : 'Unmute'; $('#micBtn').classList.toggle('on', !t.enabled); };
+$('#camBtn').onclick = () => { const t = local.getVideoTracks()[0]; t.enabled = !t.enabled; $('#camBtn').textContent = t.enabled ? 'Camera off' : 'Camera on'; $('#camBtn').classList.toggle('on', !t.enabled); };
+$('#leadBtn').onclick = () => { leading = leading === 'me' ? null : 'me'; send('lead', { on: leading === 'me' }); paintLead(); };
+$('#endBtn').onclick = () => { send('bye'); closePeer(); local.getTracks().forEach(t => t.stop()); showSummary(); };
+window.addEventListener('beforeunload', () => send('bye'));
+
+// Play-along: the leader plays; the follower plays along to what they hear. The leader stops hearing the follower,
+// because the follower's sound would reach them late and pull them off the beat.
+function paintLead() {
+  const b = $('#leadBanner'), who = peerName || (isTeacher ? 'Your pupil' : 'Your teacher');
+  $('#remote').muted = leading === 'me';
+  $('#leadBtn').textContent = leading === 'me' ? 'Stop playing along' : "I'll play, you play along";
+  $('#leadBtn').classList.toggle('on', leading === 'me');
+  $('#leadBtn').disabled = leading === 'them';
+  if (leading === 'me') { b.textContent = `You lead. ${who} plays along. You won't hear them until you stop, so their delay can't pull you off the beat.`; b.classList.remove('hidden'); }
+  else if (leading === 'them') { b.textContent = `${who} is leading: play along with them. They can't hear you right now.`; b.classList.remove('hidden'); }
+  else b.classList.add('hidden');
+}
+
+// ---------- delay meter ----------
+// One way, mouth to ear ≈ half the round trip + the receiver's jitter buffer + ~20 ms Opus frame + ~20 ms for the two devices' audio.
+function startStats() {
+  clearInterval(statsTimer);
+  let lastJb = 0, lastN = 0;
+  statsTimer = setInterval(async () => {
+    if (!pc) return;
+    const st = await pc.getStats(); let rtt = null, jb = null;
+    st.forEach(r => {
+      if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime * 1000;
+      if (r.type === 'inbound-rtp' && r.kind === 'audio' && r.jitterBufferEmittedCount) {
+        const dN = r.jitterBufferEmittedCount - lastN, dJ = r.jitterBufferDelay - lastJb;
+        jb = dN > 0 ? dJ / dN * 1000 : r.jitterBufferDelay / r.jitterBufferEmittedCount * 1000;
+        lastN = r.jitterBufferEmittedCount; lastJb = r.jitterBufferDelay;
+      }
+    });
+    if (rtt == null) return;
+    const oneWay = Math.round(rtt / 2 + (jb || 20) + 20 + 20);
+    $('#latMs').textContent = oneWay + ' ms';
+    $('#latMark').style.left = `calc(${Math.min(100, scalePos(oneWay))}% - 2px)`;
+    $('#latNote').innerHTML = `Network round trip ${Math.round(rtt)} ms, buffering ${Math.round(jb || 0)} ms. ` + (
+      oneWay <= 25 ? 'Close enough to play together.' :
+      oneWay <= 50 ? 'Playing together is just about possible, but you will drift. Use <b>play along</b>.' :
+      'Too late to play in time together: each of you hears the other late, and waiting for each other slows you both down. Use <b>play along</b>.');
+  }, 1000);
+}
+const scalePos = ms => ms <= 25 ? ms / 25 * 25 : ms <= 50 ? 25 + (ms - 25) / 25 * 25 : ms <= 100 ? 50 + (ms - 50) / 50 * 25 : 75 + Math.min(1, (ms - 100) / 100) * 25;
+
+// ---------- lesson brief ----------
+// The teacher's Stuckato tab leaves the pupil's week in localStorage (stuckato.lesson.brief.<room>) before opening this page.
+// Opened on its own (no brief), the page shows a sample pupil so the call can be tried.
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SAMPLE = { sample: true, name: 'Sam', instrument: 'cello', level: 'grade 3', lastLesson: '2026-11-24',
+  days: [{ label: '1', state: 'done' }, { label: '2', state: 'short' }, { label: '3', state: 'done' }, { label: '4', state: 'short' }, { label: '5', state: '' }, { label: '6', state: 'done' }],
+  doneCount: 4, total: 6, minutes: 71, short: [{ day: 2, reason: 'Got stuck' }, { day: 4, reason: 'Got stuck' }],
+  words: ['The shifting bit is better if I go slow but I keep missing the B flat when I speed up.'],
+  worked: [{ it: 'Gavotte bars 12–16', c: 4 }, { it: 'Open-string bowing', c: 2 }], tricky: ['Bars 12–16: the shift'],
+  checklist: ['Bars 12–16 slowly with the shift marked', 'Open-string bowing, 2 minutes, straight bow', 'Gavotte up to ♩ = 100'],
+  pulse: { ready: 2, want: 4 }, recording: { sent: true, heard: false } };
+let brief = SAMPLE;
+try { const r = JSON.parse(localStorage.getItem('stuckato.lesson.brief.' + room) || 'null'); if (r && r.brief) brief = r.brief; } catch (e) {}
+const todos = (brief.checklist || []).map(t => ({ t, s: null }));
+const fmtDay = d => { if (!d) return ''; const x = new Date(d + 'T12:00'); return isNaN(x) ? d : x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+
+function startPoints(b) {
+  const L = [];
+  if ((b.tricky || []).length) L.push(`<b>${esc(b.tricky[0])}</b>: marked as the tricky spot this week.`);
+  if ((b.short || []).length) { const rs = [...new Set(b.short.map(x => x.reason).filter(Boolean))]; L.push(`Stopped early <b>${b.short.length} ${b.short.length === 1 ? 'time' : 'times'}</b>${rs.length ? ` (${esc(rs.join(', ').toLowerCase())})` : ''}. Ask what happened.`); }
+  if (b.pulse && b.pulse.ready && b.pulse.ready <= 2) L.push(`Felt <b>${esc(b.pulse.ready)}/5 ready</b> last night. Ask what made it feel hard.`);
+  if (b.recording && b.recording.sent && !b.recording.heard) L.push('Sent a <b>play-through</b> you haven\'t marked as heard. Listen together.');
+  if ((b.worked || []).length) L.push(`Worked most on <b>${esc(b.worked[0].it)}</b> (${esc(b.worked[0].c)} ${b.worked[0].c === 1 ? 'day' : 'days'}). Hear it first.`);
+  if (!L.length) L.push('A quiet week in the app. Start by asking how practice went.');
+  return L.slice(0, 3);
+}
+function renderBrief() {
+  const b = brief, sub = [b.instrument, b.level].filter(Boolean).map(esc).join(' · ');
+  const meta = [b.lastLesson ? 'Last lesson ' + esc(fmtDay(b.lastLesson)) : '', b.pulse && b.pulse.ready ? `ready score last night <b>${esc(b.pulse.ready)} of 5</b>` : ''].filter(Boolean).join(' · ');
+  if (b.empty) { $('#briefBody').innerHTML = `<div class="card"><div class="label">This week</div><h2 style="font-size:22px">${esc(b.name)}</h2><p class="note" style="margin:6px 0 0">No week set in Stuckato yet, so there is nothing to bring in.</p></div>`; return; }
+  $('#briefBody').innerHTML = `
+    <div class="card"><div class="label">${b.sample ? 'Sample pupil · opened outside Stuckato' : 'From their week in Stuckato'}</div>
+      <h2 style="font-size:22px">${esc(b.name)}${sub ? ' · ' + sub : ''}</h2>${meta ? `<p class="note" style="margin:4px 0 0">${meta}</p>` : ''}</div>
+    <div class="card"><div class="label">Start the lesson with</div><ul class="start">${startPoints(b).map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="card"><div class="label">This week · ${esc(b.doneCount)} of ${esc(b.total)} days${b.minutes ? ' · ' + esc(b.minutes) + ' min' : ''}</div>
+      <div class="days">${(b.days || []).map(d => `<span title="${esc(d.title || '')}"><b class="${d.state === 'done' ? 'y' : d.state === 'short' ? 's' : ''}"></b>${esc(d.label)}</span>`).join('')}</div>
+      <p class="note" style="margin:0">Practice days 1 to ${esc(b.total)} · solid = done · striped = stopped early</p></div>
+    ${(b.words || []).length ? `<div class="card"><div class="label">In ${esc(b.name)}'s own words</div>${b.words.map(w => `<p class="quote" style="margin:0 0 8px">"${esc(w)}"</p>`).join('')}</div>` : ''}
+    <div class="card"><div class="label">Last week's "work on" · tick during the lesson</div><div id="todos"></div></div>`;
+  renderTodos();
+}
+function renderTodos() {
+  const el = $('#todos'); if (!el) return;
+  el.innerHTML = todos.length ? todos.map((x, i) => `<div class="todo"><span class="t">${esc(x.t)}</span><div class="seg" data-i="${i}">
+    <button data-s="done" class="${x.s === 'done' ? 'on' : ''}">Got it</button><button data-s="keep" class="${x.s === 'keep' ? 'on' : ''}">Keep</button></div></div>`).join('')
+    : '<p class="note" style="margin:0">No checklist last week.</p>';
+}
+document.addEventListener('click', e => { const s = e.target.dataset && e.target.dataset.s, seg = e.target.closest && e.target.closest('#todos .seg'); if (!s || !seg) return; const x = todos[seg.dataset.i]; x.s = x.s === s ? null : s; renderTodos(); });
+
+function showSummary() {
+  $('#call').classList.add('hidden'); $('#summary').classList.remove('hidden');
+  if (brief.sample && isTeacher) $('#sumNote').textContent = 'Opened outside Stuckato, so nothing is passed on. Started from a pupil\'s page, this fills in the after-lesson note.';
+  if (!isTeacher) { $('#sumNote').textContent = ''; $('#sumText').textContent = 'Thanks for the lesson. Your teacher will set this week\'s practice in the app.'; return; }
+  const done = todos.filter(x => x.s === 'done').map(x => x.t), keep = todos.filter(x => x.s !== 'done').map(x => x.t);
+  if (!brief.sample) { try { localStorage.setItem('stuckato.lesson.result.' + room, JSON.stringify({ at: new Date().toISOString(), done, keep, notes: $('#notes').value.trim() })); } catch (e) {} }
+  $('#sumText').textContent = [
+    'Attended: yes (online)',
+    done.length ? 'Sorted this lesson: ' + done.join('; ') : null,
+    'Still to work on: ' + (keep.join('; ') || 'nothing carried over'),
+    $('#notes').value ? 'Notes: ' + $('#notes').value : null
+  ].filter(Boolean).join('\n\n');
+}
+</script>
+</body>
+</html>
