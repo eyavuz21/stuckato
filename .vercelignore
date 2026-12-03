@@ -1,0 +1,6 @@
+ios/
+www/
+scripts/
+capacitor.config.json
+native.js
+middleware.js.map

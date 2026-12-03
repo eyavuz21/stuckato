@@ -1,9 +1,31 @@
 {
   "cleanUrls": true,
   "crons": [
-    { "path": "/api/reminders", "schedule": "30 6 * * *" }
+    {
+      "path": "/api/reminders",
+      "schedule": "30 6 * * *"
+    }
   ],
   "redirects": [
-    { "source": "/demo", "destination": "/?demo=pupil", "permanent": false }
+    {
+      "source": "/demo",
+      "destination": "/?demo=pupil",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "capacitor://localhost"
+        },
+        {
+          "key": "Vary",
+          "value": "Origin"
+        }
+      ]
+    }
   ]
 }
