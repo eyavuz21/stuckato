@@ -2,6 +2,7 @@
 // Nothing reaches a pupil until the teacher has approved each card. Only the piece's title, its composer and the
 // instrument are sent: never the pupil's name or anything else about them.
 import Anthropic from "@anthropic-ai/sdk";
+import { cors } from "./_cors.js";
 
 const SCHEMA = {
   type: "object",
@@ -28,6 +29,7 @@ const SCHEMA = {
 };
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "method_not_allowed" }); }
   if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "not_configured", message: "ANTHROPIC_API_KEY is not set on this deployment." });

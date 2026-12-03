@@ -1,6 +1,7 @@
 // Stuckato: turns a teacher's thirty-second lesson note (or a conductor's rehearsal note) into the pupil's week: three guided sessions
 // (steps, minutes, what the teacher's voice says) and a checklist for the next lesson.
 import Anthropic from "@anthropic-ai/sdk";
+import { cors } from "./_cors.js";
 
 const SCHEMA = {
   type: "object",
@@ -35,6 +36,7 @@ const SCHEMA = {
 };
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "GET") return res.status(200).json({ ok: true, configured: Boolean(process.env.ANTHROPIC_API_KEY) });
   if (req.method !== "POST") { res.setHeader("Allow", "GET, POST"); return res.status(405).json({ error: "method_not_allowed" }); }

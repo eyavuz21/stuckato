@@ -2,8 +2,10 @@
 // Teacher only. The file goes into the public melodigo-audio bucket under the studio's folder, using the
 // teacher's own Supabase session, so storage policies apply exactly as they would from the browser.
 import { whoAmI, readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "method_not_allowed" }); }
   const xi = process.env.ELEVENLABS_API_KEY;

@@ -12,6 +12,7 @@
 // the studio cascades every pupil in it, so one tap would erase other people's children's data. That is
 // not a confirmation dialog's job to prevent.
 import { whoAmI, readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 
 const BUCKET = "melodigo-audio";
 const PRIVATE = "stuckato-private"; // audition takes and backing tracks, stored by path (no public URL)
@@ -35,6 +36,7 @@ function privatePaths(data, userId) {
 }
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
 
   const who = await whoAmI(req);

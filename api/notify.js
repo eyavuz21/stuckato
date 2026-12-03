@@ -3,8 +3,10 @@
 // Nothing here trusts the browser: who the pupil is, and which studio, comes from their token; the teacher's address
 // comes from the studio row and Supabase auth, read with the service-role key. No email configured: answers {sent:false}.
 import { whoAmI, readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
   const who = await whoAmI(req);

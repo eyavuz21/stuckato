@@ -1,8 +1,10 @@
 // Spoken lesson notes → text, for browsers without built-in dictation. POST {audio (base64), mime} → {text}. Teacher only.
 import { whoAmI, readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 export const config = { api: { bodyParser: { sizeLimit: "10mb" } } };
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "method_not_allowed" }); }
   const xi = process.env.ELEVENLABS_API_KEY;

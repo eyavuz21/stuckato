@@ -8,6 +8,7 @@
 // Anyone else, including someone holding a forwarded link, is refused.
 import crypto from "node:crypto";
 import { whoAmI, readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 
 const LIFETIME_MS = 8 * 3600e3;
 const secret = () => process.env.LESSON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -40,6 +41,7 @@ async function studentRow(token, userId) {
 }
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   if (!secret()) return res.status(503).json({ error: "Online lessons aren't set up on this server." });

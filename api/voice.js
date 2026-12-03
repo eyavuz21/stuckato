@@ -1,9 +1,11 @@
 // Create or delete the teacher's cloned voice. POST {audio (base64), mime, name} → {voice_id}; DELETE {voice_id}.
 // The sample is recorded in the app with explicit consent; only the studio's teacher can call this.
 import { whoAmI, readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 export const config = { api: { bodyParser: { sizeLimit: "6mb" } } };
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   const xi = process.env.ELEVENLABS_API_KEY;
   if (!xi) return res.status(503).json({ error: "not_configured", message: "ELEVENLABS_API_KEY is not set on this deployment." });

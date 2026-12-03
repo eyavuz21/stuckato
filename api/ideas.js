@@ -2,6 +2,7 @@
 // how long, what to focus on) and gets pieces, games and activities for that class, plus a running order.
 // Nothing personal is sent: no names, and the page asks the teacher to leave personal details out of the free-text box.
 import Anthropic from "@anthropic-ai/sdk";
+import { cors } from "./_cors.js";
 
 const item = (extra) => ({ type: "object", properties: { name: { type: "string" }, minutes: { type: "integer" }, how: { type: "string" }, ...extra }, required: ["name", "minutes", "how", ...Object.keys(extra)], additionalProperties: false });
 const SCHEMA = {
@@ -17,6 +18,7 @@ const SCHEMA = {
 };
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "method_not_allowed" }); }
   if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "not_configured", message: "ANTHROPIC_API_KEY is not set on this deployment." });

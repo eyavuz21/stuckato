@@ -8,6 +8,7 @@
 // VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET, and optionally RESEND_API_KEY + REMINDER_FROM.
 import webpush from "web-push";
 import { whoAmI } from "./_auth.js";
+import { cors } from "./_cors.js";
 
 const LONDON = "Europe/London";
 const todayLondon = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: LONDON, year: "numeric", month: "2-digit", day: "2-digit" }).format(d); // YYYY-MM-DD
@@ -100,6 +101,7 @@ function adminClient() {
 }
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   const admin = adminClient();
   if (!admin) return res.status(503).json({ error: "not_configured", message: "SUPABASE_SERVICE_ROLE_KEY is not set on this deployment." });

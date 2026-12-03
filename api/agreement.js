@@ -4,6 +4,7 @@
 // if the email fails the row says emailed=false and it still shows in the teacher's list.
 // Server-only secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, REMINDER_FROM.
 import { readJson } from "./_auth.js";
+import { cors } from "./_cors.js";
 
 const clean = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -33,6 +34,7 @@ export function agreementEmail(row, when) {
 }
 
 export default async function handler(req, res) {
+  if (cors(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "method" });
   let body; try { body = readJson(req); } catch (e) { return res.status(400).json({ error: "Something went wrong reading the form. Please try again." }); }

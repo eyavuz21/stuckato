@@ -12,20 +12,5 @@
       "destination": "/?demo=pupil",
       "permanent": false
     }
-  ],
-  "headers": [
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "capacitor://localhost"
-        },
-        {
-          "key": "Vary",
-          "value": "Origin"
-        }
-      ]
-    }
   ]
 }
